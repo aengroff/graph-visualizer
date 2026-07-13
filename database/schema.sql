@@ -17,8 +17,7 @@ CREATE TABLE nodes (
     label VARCHAR(255) NOT NULL,
     node_type VARCHAR(100),
     metadata JSONB DEFAULT '{}',
-    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
-    CONSTRAINT fk_graph FOREIGN KEY (graph_id) REFERENCES graphs(id)
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
 );
 
 CREATE INDEX idx_nodes_graph_id ON nodes(graph_id);
@@ -34,9 +33,6 @@ CREATE TABLE edges (
     relationship_type VARCHAR(100),
     metadata JSONB DEFAULT '{}',
     created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
-    CONSTRAINT fk_graph FOREIGN KEY (graph_id) REFERENCES graphs(id),
-    CONSTRAINT fk_source FOREIGN KEY (source_id) REFERENCES nodes(id),
-    CONSTRAINT fk_target FOREIGN KEY (target_id) REFERENCES nodes(id),
     CONSTRAINT unique_edge UNIQUE (graph_id, source_id, target_id, relationship_type)
 );
 
@@ -54,7 +50,6 @@ CREATE TABLE layouts (
     description TEXT,
     created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
-    CONSTRAINT fk_graph FOREIGN KEY (graph_id) REFERENCES graphs(id),
     CONSTRAINT unique_layout_name UNIQUE (graph_id, name)
 );
 
@@ -66,9 +61,7 @@ CREATE TABLE node_positions (
     node_id UUID NOT NULL REFERENCES nodes(id) ON DELETE CASCADE,
     x FLOAT NOT NULL,
     y FLOAT NOT NULL,
-    PRIMARY KEY (layout_id, node_id),
-    CONSTRAINT fk_layout FOREIGN KEY (layout_id) REFERENCES layouts(id),
-    CONSTRAINT fk_node FOREIGN KEY (node_id) REFERENCES nodes(id)
+    PRIMARY KEY (layout_id, node_id)
 );
 
 CREATE INDEX idx_node_positions_layout_id ON node_positions(layout_id);
@@ -79,8 +72,7 @@ CREATE TABLE default_edge_settings (
     layout_id UUID NOT NULL REFERENCES layouts(id) ON DELETE CASCADE,
     relationship_type VARCHAR(100) NOT NULL,
     settings JSONB NOT NULL DEFAULT '{}',
-    PRIMARY KEY (layout_id, relationship_type),
-    CONSTRAINT fk_layout FOREIGN KEY (layout_id) REFERENCES layouts(id)
+    PRIMARY KEY (layout_id, relationship_type)
 );
 
 CREATE INDEX idx_default_edge_settings_layout_id ON default_edge_settings(layout_id);
