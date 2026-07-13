@@ -18,25 +18,37 @@ A modular backend for an interactive graph visualizer with strict separation bet
 
 ## Setup
 
-1. Install dependencies:
+1. Create and activate a virtual environment:
+```bash
+python3 -m venv venv
+source venv/bin/activate
+```
+
+2. Install dependencies:
 ```bash
 pip install -r requirements.txt
 ```
 
-2. Set up PostgreSQL database:
+3. Install PostgreSQL (if not already installed):
 ```bash
-createdb graph_visualizer
+sudo apt update
+sudo apt install postgresql postgresql-contrib
 ```
 
-3. Configure environment variables:
+4. Set up PostgreSQL database:
+```bash
+sudo -u postgres createdb graph_visualizer
+```
+
+5. Configure environment variables:
 ```bash
 cp .env.example .env
 # Edit .env with your database credentials
 ```
 
-4. Initialize the database schema:
+6. Initialize the database schema:
 ```bash
-python -c "from src.database import execute_schema; execute_schema()"
+python3 -c "from src.database import execute_schema; execute_schema()"
 ```
 
 ## Project Structure
