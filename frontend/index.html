@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Graph Visualizer</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+            background: #f5f5f5;
+            color: #333;
+        }
+
+        #app {
+            display: flex;
+            flex-direction: column;
+            height: 100vh;
+        }
+
+        header {
+            background: #2c3e50;
+            color: white;
+            padding: 1rem 2rem;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+
+        header h1 {
+            font-size: 1.5rem;
+            font-weight: 600;
+        }
+
+        .controls {
+            background: white;
+            padding: 1rem 2rem;
+            border-bottom: 1px solid #ddd;
+            display: flex;
+            gap: 1rem;
+            align-items: center;
+        }
+
+        .controls label {
+            font-weight: 500;
+        }
+
+        .controls select {
+            padding: 0.5rem;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            font-size: 0.9rem;
+        }
+
+        .controls button {
+            padding: 0.5rem 1rem;
+            background: #3498db;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 0.9rem;
+            font-weight: 500;
+            transition: background 0.2s;
+        }
+
+        .controls button:hover {
+            background: #2980b9;
+        }
+
+        .controls button:disabled {
+            background: #bdc3c7;
+            cursor: not-allowed;
+        }
+
+        #graph-container {
+            flex: 1;
+            background: white;
+            position: relative;
+            overflow: hidden;
+        }
+
+        svg {
+            width: 100%;
+            height: 100%;
+        }
+
+        .node {
+            cursor: move;
+        }
+
+        .node circle {
+            fill: #3498db;
+            stroke: #2c3e50;
+            stroke-width: 2px;
+            transition: fill 0.2s;
+        }
+
+        .node:hover circle {
+            fill: #2980b9;
+        }
+
+        .node text {
+            font-size: 12px;
+            font-weight: 500;
+            fill: #2c3e50;
+            pointer-events: none;
+            text-anchor: middle;
+            dominant-baseline: middle;
+        }
+
+        .link {
+            stroke: #95a5a6;
+            stroke-width: 2px;
+            fill: none;
+        }
+
+        .status {
+            padding: 0.5rem 1rem;
+            background: #ecf0f1;
+            border-left: 4px solid #3498db;
+            font-size: 0.9rem;
+        }
+
+        .status.error {
+            background: #fadbd8;
+            border-left-color: #e74c3c;
+            color: #c0392b;
+        }
+
+        .status.success {
+            background: #d5f4e6;
+            border-left-color: #27ae60;
+            color: #229954;
+        }
+    </style>
+</head>
+<body>
+    <div id="app">
+        <header>
+            <h1>Graph Visualizer</h1>
+        </header>
+        
+        <div class="controls">
+            <label for="graph-select">Graph:</label>
+            <select id="graph-select">
+                <option value="">Select a graph...</option>
+            </select>
+            
+            <label for="layout-select">Layout:</label>
+            <select id="layout-select" disabled>
+                <option value="">Select a layout...</option>
+            </select>
+            
+            <button id="save-layout-btn" disabled>Save Layout</button>
+            <button id="reset-btn" disabled>Reset Positions</button>
+        </div>
+        
+        <div id="status" class="status" style="display: none;"></div>
+        
+        <div id="graph-container"></div>
+    </div>
+
+    <script src="https://d3js.org/d3.v7.min.js"></script>
+    <script src="app.js"></script>
+</body>
+</html>

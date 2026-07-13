@@ -1,0 +1,338 @@
+// Graph Visualizer - D3.js Application
+// Strict separation: graph data vs. visual layout
+
+class GraphVisualizer {
+    constructor() {
+        this.svg = null;
+        this.simulation = null;
+        this.nodes = [];
+        this.edges = [];
+        this.positions = {};
+        this.currentGraph = null;
+        this.currentLayout = null;
+        
+        this.width = 0;
+        this.height = 0;
+        
+        this.init();
+    }
+    
+    init() {
+        // Set up SVG
+        const container = d3.select('#graph-container');
+        this.width = container.node().clientWidth;
+        this.height = container.node().clientHeight;
+        
+        this.svg = container.append('svg')
+            .attr('width', this.width)
+            .attr('height', this.height);
+        
+        // Create groups for links and nodes (links first so nodes appear on top)
+        this.linkGroup = this.svg.append('g').attr('class', 'links');
+        this.nodeGroup = this.svg.append('g').attr('class', 'nodes');
+        
+        // Set up D3 force simulation
+        this.simulation = d3.forceSimulation()
+            .force('link', d3.forceLink().id(d => d.id).distance(100))
+            .force('charge', d3.forceManyBody().strength(-300))
+            .force('center', d3.forceCenter(this.width / 2, this.height / 2))
+            .force('collision', d3.forceCollide().radius(40));
+        
+        // Set up event listeners
+        this.setupEventListeners();
+        
+        // Load graphs
+        this.loadGraphs();
+    }
+    
+    setupEventListeners() {
+        // Graph selection
+        d3.select('#graph-select').on('change', (event) => {
+            const graphId = event.target.value;
+            if (graphId) {
+                this.loadGraph(graphId);
+            }
+        });
+        
+        // Layout selection
+        d3.select('#layout-select').on('change', (event) => {
+            const layoutId = event.target.value;
+            if (layoutId && this.currentGraph) {
+                this.loadGraph(this.currentGraph, layoutId);
+            }
+        });
+        
+        // Save layout button
+        d3.select('#save-layout-btn').on('click', () => {
+            this.saveLayout();
+        });
+        
+        // Reset button
+        d3.select('#reset-btn').on('click', () => {
+            this.resetPositions();
+        });
+        
+        // Window resize
+        window.addEventListener('resize', () => {
+            this.handleResize();
+        });
+    }
+    
+    async loadGraphs() {
+        try {
+            const response = await fetch('/api/graphs');
+            const data = await response.json();
+            
+            const select = d3.select('#graph-select');
+            select.selectAll('option:not(:first-child)').remove();
+            
+            data.graphs.forEach(graph => {
+                select.append('option')
+                    .attr('value', graph.id)
+                    .text(graph.name);
+            });
+            
+            // Auto-select first graph if available
+            if (data.graphs.length > 0) {
+                select.property('value', data.graphs[0].id);
+                this.loadGraph(data.graphs[0].id);
+            }
+        } catch (error) {
+            this.showStatus('Error loading graphs: ' + error.message, 'error');
+        }
+    }
+    
+    async loadGraph(graphId, layoutId = null) {
+        try {
+            const url = layoutId 
+                ? `/api/graph/${graphId}?layout_id=${layoutId}`
+                : `/api/graph/${graphId}`;
+            
+            const response = await fetch(url);
+            const data = await response.json();
+            
+            this.currentGraph = graphId;
+            this.currentLayout = data.layout ? data.layout.id : null;
+            this.nodes = data.nodes;
+            this.edges = data.edges;
+            this.positions = data.positions || {};
+            
+            // Load layouts for this graph
+            await this.loadLayouts(graphId);
+            
+            // Render the graph
+            this.render();
+            
+            // Enable controls
+            d3.select('#save-layout-btn').property('disabled', !this.currentLayout);
+            d3.select('#reset-btn').property('disabled', false);
+            
+            this.showStatus(`Loaded graph: ${data.graph.name}`, 'success');
+        } catch (error) {
+            this.showStatus('Error loading graph: ' + error.message, 'error');
+        }
+    }
+    
+    async loadLayouts(graphId) {
+        try {
+            const response = await fetch(`/api/graph/${graphId}/layouts`);
+            const data = await response.json();
+            
+            const select = d3.select('#layout-select');
+            select.selectAll('option:not(:first-child)').remove();
+            
+            data.layouts.forEach(layout => {
+                select.append('option')
+                    .attr('value', layout.id)
+                    .text(layout.name);
+            });
+            
+            if (data.layouts.length > 0) {
+                select.property('disabled', false);
+                if (this.currentLayout) {
+                    select.property('value', this.currentLayout);
+                }
+            } else {
+                select.property('disabled', true);
+            }
+        } catch (error) {
+            console.error('Error loading layouts:', error);
+        }
+    }
+    
+    render() {
+        // Prepare node data with positions
+        const nodeData = this.nodes.map(node => {
+            const pos = this.positions[node.id];
+            return {
+                id: node.id,
+                label: node.label,
+                type: node.node_type,
+                x: pos ? pos[0] : undefined,
+                y: pos ? pos[1] : undefined,
+                fx: pos ? pos[0] : null,  // Fixed position if we have saved coordinates
+                fy: pos ? pos[1] : null
+            };
+        });
+        
+        // Prepare edge data
+        const linkData = this.edges.map(edge => ({
+            source: edge.source_id,
+            target: edge.target_id,
+            type: edge.relationship_type
+        }));
+        
+        // Update simulation
+        this.simulation.nodes(nodeData);
+        this.simulation.force('link').links(linkData);
+        
+        // Render links
+        const links = this.linkGroup.selectAll('line')
+            .data(linkData, d => `${d.source.id}-${d.target.id}`);
+        
+        links.exit().remove();
+        
+        links.enter()
+            .append('line')
+            .attr('class', 'link')
+            .merge(links);
+        
+        // Render nodes
+        const nodes = this.nodeGroup.selectAll('g')
+            .data(nodeData, d => d.id);
+        
+        nodes.exit().remove();
+        
+        const nodesEnter = nodes.enter()
+            .append('g')
+            .attr('class', 'node')
+            .call(this.drag());
+        
+        nodesEnter.append('circle')
+            .attr('r', 20);
+        
+        nodesEnter.append('text')
+            .attr('dy', 35)
+            .text(d => d.label);
+        
+        // Update simulation tick
+        this.simulation.on('tick', () => {
+            this.linkGroup.selectAll('line')
+                .attr('x1', d => d.source.x)
+                .attr('y1', d => d.source.y)
+                .attr('x2', d => d.target.x)
+                .attr('y2', d => d.target.y);
+            
+            this.nodeGroup.selectAll('g')
+                .attr('transform', d => `translate(${d.x},${d.y})`);
+        });
+        
+        // Restart simulation
+        this.simulation.alpha(0.3).restart();
+    }
+    
+    drag() {
+        function dragstarted(event, d) {
+            if (!event.active) this.simulation.alphaTarget(0.3).restart();
+            d.fx = d.x;
+            d.fy = d.y;
+        }
+        
+        function dragged(event, d) {
+            d.fx = event.x;
+            d.fy = event.y;
+        }
+        
+        function dragended(event, d) {
+            if (!event.active) this.simulation.alphaTarget(0);
+            // Keep the node fixed at its dragged position
+            // User can save or reset later
+        }
+        
+        return d3.drag()
+            .on('start', dragstarted.bind(this))
+            .on('drag', dragged.bind(this))
+            .on('end', dragended.bind(this));
+    }
+    
+    async saveLayout() {
+        if (!this.currentLayout) {
+            this.showStatus('No layout selected', 'error');
+            return;
+        }
+        
+        try {
+            // Collect current positions from simulation
+            const positions = this.simulation.nodes().map(node => ({
+                node_id: node.id,
+                x: node.x,
+                y: node.y
+            }));
+            
+            const response = await fetch(`/api/layout/${this.currentLayout}/positions`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({ positions })
+            });
+            
+            if (response.ok) {
+                this.showStatus('Layout saved successfully!', 'success');
+                
+                // Update local positions
+                positions.forEach(pos => {
+                    this.positions[pos.node_id] = [pos.x, pos.y];
+                });
+            } else {
+                throw new Error('Failed to save layout');
+            }
+        } catch (error) {
+            this.showStatus('Error saving layout: ' + error.message, 'error');
+        }
+    }
+    
+    resetPositions() {
+        // Unfix all nodes and restart simulation
+        this.simulation.nodes().forEach(node => {
+            node.fx = null;
+            node.fy = null;
+        });
+        
+        this.simulation.alpha(1).restart();
+        this.showStatus('Positions reset - drag nodes to rearrange', 'success');
+    }
+    
+    handleResize() {
+        const container = d3.select('#graph-container');
+        this.width = container.node().clientWidth;
+        this.height = container.node().clientHeight;
+        
+        this.svg
+            .attr('width', this.width)
+            .attr('height', this.height);
+        
+        this.simulation
+            .force('center', d3.forceCenter(this.width / 2, this.height / 2))
+            .alpha(0.3)
+            .restart();
+    }
+    
+    showStatus(message, type = 'info') {
+        const status = d3.select('#status');
+        status
+            .text(message)
+            .attr('class', `status ${type}`)
+            .style('display', 'block');
+        
+        // Auto-hide after 3 seconds
+        setTimeout(() => {
+            status.style('display', 'none');
+        }, 3000);
+    }
+}
+
+// Initialize the application when DOM is ready
+document.addEventListener('DOMContentLoaded', () => {
+    new GraphVisualizer();
+});
