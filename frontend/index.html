@@ -98,9 +98,21 @@
             stroke-width: 2px;
             transition: fill 0.2s;
         }
+        
+        .node.service circle {
+            fill: #3498db;
+        }
+        
+        .node.database circle {
+            fill: #9b59b6;
+        }
+        
+        .node.client circle {
+            fill: #2ecc71;
+        }
 
         .node:hover circle {
-            fill: #2980b9;
+            filter: brightness(0.85);
         }
 
         .node text {

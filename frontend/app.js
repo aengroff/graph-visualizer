@@ -116,6 +116,12 @@ class GraphVisualizer {
             this.nodes = data.nodes;
             this.edges = data.edges;
             this.positions = data.positions || {};
+            this.edgeSettings = {};
+            
+            // Load edge settings if layout exists
+            if (this.currentLayout) {
+                await this.loadEdgeSettings(this.currentLayout);
+            }
             
             // Load layouts for this graph
             await this.loadLayouts(graphId);
@@ -130,6 +136,17 @@ class GraphVisualizer {
             this.showStatus(`Loaded graph: ${data.graph.name}`, 'success');
         } catch (error) {
             this.showStatus('Error loading graph: ' + error.message, 'error');
+        }
+    }
+    
+    async loadEdgeSettings(layoutId) {
+        try {
+            const response = await fetch(`/api/layout/${layoutId}/edge-settings`);
+            const data = await response.json();
+            this.edgeSettings = data.settings || {};
+        } catch (error) {
+            console.error('Error loading edge settings:', error);
+            this.edgeSettings = {};
         }
     }
     
@@ -175,27 +192,32 @@ class GraphVisualizer {
             };
         });
         
-        // Prepare edge data
+        // Prepare edge data with visual settings
         const linkData = this.edges.map(edge => ({
             source: edge.source_id,
             target: edge.target_id,
-            type: edge.relationship_type
+            type: edge.relationship_type,
+            settings: this.edgeSettings[edge.relationship_type] || {}
         }));
         
         // Update simulation
         this.simulation.nodes(nodeData);
         this.simulation.force('link').links(linkData);
         
-        // Render links
+        // Render links with visual settings
         const links = this.linkGroup.selectAll('line')
             .data(linkData, d => `${d.source.id}-${d.target.id}`);
         
         links.exit().remove();
         
-        links.enter()
+        const linksEnter = links.enter()
             .append('line')
-            .attr('class', 'link')
-            .merge(links);
+            .attr('class', 'link');
+        
+        linksEnter.merge(links)
+            .attr('stroke', d => d.settings.color || '#95a5a6')
+            .attr('stroke-width', d => d.settings.width || 2)
+            .attr('stroke-dasharray', d => d.settings.style === 'dashed' ? '5,5' : null);
         
         // Render nodes
         const nodes = this.nodeGroup.selectAll('g')
@@ -205,7 +227,7 @@ class GraphVisualizer {
         
         const nodesEnter = nodes.enter()
             .append('g')
-            .attr('class', 'node')
+            .attr('class', d => `node ${d.type || ''}`)
             .call(this.drag());
         
         nodesEnter.append('circle')
@@ -214,6 +236,9 @@ class GraphVisualizer {
         nodesEnter.append('text')
             .attr('dy', 35)
             .text(d => d.label);
+        
+        // Update existing nodes' classes
+        nodes.attr('class', d => `node ${d.type || ''}`);
         
         // Update simulation tick
         this.simulation.on('tick', () => {

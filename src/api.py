@@ -40,6 +40,10 @@ class PositionUpdateRequest(BaseModel):
 async def startup_event():
     """Initialize database connection pool on startup."""
     Database.initialize()
+    
+    # Seed initial data if database is empty
+    from src.database import seed_initial_data
+    seed_initial_data()
 
 
 @app.on_event("shutdown")
@@ -137,6 +141,22 @@ async def get_layouts(graph_id: str):
         
         layouts = Layout.get_by_graph(UUID(graph_id))
         return {"layouts": [l.to_dict() for l in layouts]}
+    except ValueError:
+        raise HTTPException(status_code=400, detail="Invalid UUID format")
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@app.get("/api/layout/{layout_id}/edge-settings")
+async def get_edge_settings(layout_id: str):
+    """Get edge visual settings for a layout."""
+    try:
+        layout = Layout.get_by_id(UUID(layout_id))
+        if not layout:
+            raise HTTPException(status_code=404, detail="Layout not found")
+        
+        settings = layout.get_edge_settings()
+        return {"settings": settings}
     except ValueError:
         raise HTTPException(status_code=400, detail="Invalid UUID format")
     except Exception as e:
