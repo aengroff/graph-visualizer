@@ -1,15 +1,14 @@
 """Configuration management for the graph visualizer backend."""
 
 import os
-from typing import Optional
 
 
 class Config:
     """Base configuration class."""
     
     # Database configuration
-    DB_HOST: str = "localhost"
-    DB_PORT: int = 6024
+    DB_HOST: str = os.getenv("DB_HOST", "localhost")
+    DB_PORT: int = int(os.getenv("DB_PORT", "6024"))
     DB_NAME: str = os.getenv("DB_NAME", "graph_visualizer")
     DB_USER: str = os.getenv("DB_USER", "graph_admin")
     DB_PASSWORD: str = os.getenv("DB_PASSWORD", "G6#wuzz!tFl0p")

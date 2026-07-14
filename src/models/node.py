@@ -74,7 +74,7 @@ class Node:
         metadata: Optional[Dict[str, Any]] = None
     ) -> None:
         """Update node properties."""
-        if label:
+        if label is not None:
             self.label = label
         if node_type is not None:
             self.node_type = node_type

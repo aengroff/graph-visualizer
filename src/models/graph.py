@@ -59,7 +59,7 @@ class Graph:
     
     def update(self, name: Optional[str] = None, description: Optional[str] = None) -> None:
         """Update graph properties."""
-        if name:
+        if name is not None:
             self.name = name
         if description is not None:
             self.description = description
