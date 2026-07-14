@@ -36,6 +36,30 @@ class PositionUpdateRequest(BaseModel):
     positions: List[NodePositionUpdate]
 
 
+class NodeCreateRequest(BaseModel):
+    label: str
+    node_type: Optional[str] = None
+    metadata: Optional[Dict[str, Any]] = None
+
+
+class NodeUpdateRequest(BaseModel):
+    label: Optional[str] = None
+    node_type: Optional[str] = None
+    metadata: Optional[Dict[str, Any]] = None
+
+
+class EdgeCreateRequest(BaseModel):
+    source_id: str
+    target_id: str
+    relationship_type: Optional[str] = None
+    metadata: Optional[Dict[str, Any]] = None
+
+
+class EdgeUpdateRequest(BaseModel):
+    relationship_type: Optional[str] = None
+    metadata: Optional[Dict[str, Any]] = None
+
+
 @app.on_event("startup")
 async def startup_event():
     """Initialize database connection pool on startup."""
@@ -157,6 +181,251 @@ async def get_edge_settings(layout_id: str):
         
         settings = layout.get_edge_settings()
         return {"settings": settings}
+    except ValueError:
+        raise HTTPException(status_code=400, detail="Invalid UUID format")
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+# Node CRUD Endpoints
+
+@app.post("/api/graphs/{graph_id}/nodes", status_code=201)
+async def create_node(graph_id: str, request: NodeCreateRequest):
+    """
+    Create a new node in a graph.
+    Automatically adds default position to all existing layouts.
+    """
+    try:
+        # Validate graph exists
+        graph = Graph.get_by_id(UUID(graph_id))
+        if not graph:
+            raise HTTPException(status_code=404, detail="Graph not found")
+        
+        # Create the node
+        node = Node.create(
+            graph_id=UUID(graph_id),
+            label=request.label,
+            node_type=request.node_type,
+            metadata=request.metadata
+        )
+        
+        # Add default position to all layouts for this graph
+        layouts = Layout.get_by_graph(UUID(graph_id))
+        for layout in layouts:
+            # Default position at (100, 100) - frontend will handle repositioning
+            layout.set_node_position(node.id, x=100.0, y=100.0)
+        
+        return {
+            "success": True,
+            "node": node.to_dict(),
+            "message": f"Node created and added to {len(layouts)} layout(s)"
+        }
+    except ValueError:
+        raise HTTPException(status_code=400, detail="Invalid UUID format")
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@app.get("/api/nodes/{node_id}")
+async def get_node(node_id: str):
+    """Get details for a single node."""
+    try:
+        node = Node.get_by_id(UUID(node_id))
+        if not node:
+            raise HTTPException(status_code=404, detail="Node not found")
+        
+        return {"node": node.to_dict()}
+    except ValueError:
+        raise HTTPException(status_code=400, detail="Invalid UUID format")
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@app.put("/api/nodes/{node_id}")
+async def update_node(node_id: str, request: NodeUpdateRequest):
+    """Update an existing node's properties."""
+    try:
+        node = Node.get_by_id(UUID(node_id))
+        if not node:
+            raise HTTPException(status_code=404, detail="Node not found")
+        
+        # Update only provided fields
+        node.update(
+            label=request.label,
+            node_type=request.node_type,
+            metadata=request.metadata
+        )
+        
+        # Fetch updated node
+        updated_node = Node.get_by_id(UUID(node_id))
+        
+        return {
+            "success": True,
+            "node": updated_node.to_dict(),
+            "message": "Node updated successfully"
+        }
+    except ValueError:
+        raise HTTPException(status_code=400, detail="Invalid UUID format")
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@app.delete("/api/nodes/{node_id}")
+async def delete_node(node_id: str):
+    """
+    Delete a node.
+    Cascades to delete associated edges and positions automatically.
+    """
+    try:
+        node = Node.get_by_id(UUID(node_id))
+        if not node:
+            raise HTTPException(status_code=404, detail="Node not found")
+        
+        node_label = node.label
+        node.delete()
+        
+        return {
+            "success": True,
+            "message": f"Node '{node_label}' deleted successfully"
+        }
+    except ValueError:
+        raise HTTPException(status_code=400, detail="Invalid UUID format")
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+# Edge CRUD Endpoints
+
+@app.post("/api/graphs/{graph_id}/edges", status_code=201)
+async def create_edge(graph_id: str, request: EdgeCreateRequest):
+    """
+    Create a new edge between two nodes.
+    Validates that both nodes exist and are different.
+    """
+    try:
+        # Validate graph exists
+        graph = Graph.get_by_id(UUID(graph_id))
+        if not graph:
+            raise HTTPException(status_code=404, detail="Graph not found")
+        
+        # Validate source and target are different
+        if request.source_id == request.target_id:
+            raise HTTPException(
+                status_code=400,
+                detail="Source and target nodes must be different"
+            )
+        
+        # Validate source node exists
+        source_node = Node.get_by_id(UUID(request.source_id))
+        if not source_node:
+            raise HTTPException(status_code=404, detail="Source node not found")
+        
+        if source_node.graph_id != graph.id:
+            raise HTTPException(
+                status_code=400,
+                detail="Source node does not belong to this graph"
+            )
+        
+        # Validate target node exists
+        target_node = Node.get_by_id(UUID(request.target_id))
+        if not target_node:
+            raise HTTPException(status_code=404, detail="Target node not found")
+        
+        if target_node.graph_id != graph.id:
+            raise HTTPException(
+                status_code=400,
+                detail="Target node does not belong to this graph"
+            )
+        
+        # Create the edge
+        edge = Edge.create(
+            graph_id=UUID(graph_id),
+            source_id=UUID(request.source_id),
+            target_id=UUID(request.target_id),
+            relationship_type=request.relationship_type,
+            metadata=request.metadata
+        )
+        
+        return {
+            "success": True,
+            "edge": edge.to_dict(),
+            "message": "Edge created successfully"
+        }
+    except ValueError:
+        raise HTTPException(status_code=400, detail="Invalid UUID format")
+    except Exception as e:
+        # Handle unique constraint violation
+        if "unique_edge" in str(e).lower():
+            raise HTTPException(
+                status_code=409,
+                detail="An edge with this relationship already exists between these nodes"
+            )
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@app.get("/api/edges/{edge_id}")
+async def get_edge(edge_id: str):
+    """Get details for a single edge."""
+    try:
+        edge = Edge.get_by_id(UUID(edge_id))
+        if not edge:
+            raise HTTPException(status_code=404, detail="Edge not found")
+        
+        return {"edge": edge.to_dict()}
+    except ValueError:
+        raise HTTPException(status_code=400, detail="Invalid UUID format")
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@app.put("/api/edges/{edge_id}")
+async def update_edge(edge_id: str, request: EdgeUpdateRequest):
+    """Update an existing edge's properties."""
+    try:
+        edge = Edge.get_by_id(UUID(edge_id))
+        if not edge:
+            raise HTTPException(status_code=404, detail="Edge not found")
+        
+        # Update only provided fields
+        edge.update(
+            relationship_type=request.relationship_type,
+            metadata=request.metadata
+        )
+        
+        # Fetch updated edge
+        updated_edge = Edge.get_by_id(UUID(edge_id))
+        
+        return {
+            "success": True,
+            "edge": updated_edge.to_dict(),
+            "message": "Edge updated successfully"
+        }
+    except ValueError:
+        raise HTTPException(status_code=400, detail="Invalid UUID format")
+    except Exception as e:
+        # Handle unique constraint violation
+        if "unique_edge" in str(e).lower():
+            raise HTTPException(
+                status_code=409,
+                detail="An edge with this relationship already exists between these nodes"
+            )
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@app.delete("/api/edges/{edge_id}")
+async def delete_edge(edge_id: str):
+    """Delete an edge."""
+    try:
+        edge = Edge.get_by_id(UUID(edge_id))
+        if not edge:
+            raise HTTPException(status_code=404, detail="Edge not found")
+        
+        edge.delete()
+        
+        return {
+            "success": True,
+            "message": "Edge deleted successfully"
+        }
     except ValueError:
         raise HTTPException(status_code=400, detail="Invalid UUID format")
     except Exception as e:
