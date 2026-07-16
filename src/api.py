@@ -81,7 +81,7 @@ async def list_graphs():
     """List all graphs."""
     try:
         graphs = Graph.list_all()
-        return {"graphs": [g.to_dict() for g in graphs]}
+        return {"graphs": [g.model_dump() for g in graphs]}
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
 
@@ -120,10 +120,10 @@ async def get_graph(graph_id: str, layout_id: Optional[str] = None):
                 positions = layout.get_node_positions()
         
         return {
-            "graph": graph.to_dict(),
-            "nodes": [n.to_dict() for n in nodes],
-            "edges": [e.to_dict() for e in edges],
-            "layout": layout.to_dict() if layout else None,
+            "graph": graph.model_dump(),
+            "nodes": [n.model_dump() for n in nodes],
+            "edges": [e.model_dump() for e in edges],
+            "layout": layout.model_dump() if layout else None,
             "positions": positions
         }
     except ValueError:
@@ -164,7 +164,7 @@ async def get_layouts(graph_id: str):
             raise HTTPException(status_code=404, detail="Graph not found")
         
         layouts = Layout.get_by_graph(UUID(graph_id))
-        return {"layouts": [l.to_dict() for l in layouts]}
+        return {"layouts": [l.model_dump() for l in layouts]}
     except ValueError:
         raise HTTPException(status_code=400, detail="Invalid UUID format")
     except Exception as e:
@@ -213,11 +213,12 @@ async def create_node(graph_id: str, request: NodeCreateRequest):
         layouts = Layout.get_by_graph(UUID(graph_id))
         for layout in layouts:
             # Default position at (100, 100) - frontend will handle repositioning
+            assert node.id is not None, "Node ID should not be None after creation"
             layout.set_node_position(node.id, x=100.0, y=100.0)
         
         return {
             "success": True,
-            "node": node.to_dict(),
+            "node": node.model_dump(),
             "message": f"Node created and added to {len(layouts)} layout(s)"
         }
     except ValueError:
@@ -234,7 +235,7 @@ async def get_node(node_id: str):
         if not node:
             raise HTTPException(status_code=404, detail="Node not found")
         
-        return {"node": node.to_dict()}
+        return {"node": node.model_dump()}
     except ValueError:
         raise HTTPException(status_code=400, detail="Invalid UUID format")
     except Exception as e:
@@ -259,9 +260,10 @@ async def update_node(node_id: str, request: NodeUpdateRequest):
         # Fetch updated node
         updated_node = Node.get_by_id(UUID(node_id))
         
+        assert updated_node is not None, "Updated node should not be None"
         return {
             "success": True,
-            "node": updated_node.to_dict(),
+            "node": updated_node.model_dump(),
             "message": "Node updated successfully"
         }
     except ValueError:
@@ -346,9 +348,10 @@ async def create_edge(graph_id: str, request: EdgeCreateRequest):
             metadata=request.metadata
         )
         
+        assert edge is not None, "Edge creation failed, returned None"
         return {
             "success": True,
-            "edge": edge.to_dict(),
+            "edge": edge.model_dump() if edge else None,
             "message": "Edge created successfully"
         }
     except ValueError:
@@ -371,7 +374,7 @@ async def get_edge(edge_id: str):
         if not edge:
             raise HTTPException(status_code=404, detail="Edge not found")
         
-        return {"edge": edge.to_dict()}
+        return {"edge": edge.model_dump()}
     except ValueError:
         raise HTTPException(status_code=400, detail="Invalid UUID format")
     except Exception as e:
@@ -397,7 +400,7 @@ async def update_edge(edge_id: str, request: EdgeUpdateRequest):
         
         return {
             "success": True,
-            "edge": updated_edge.to_dict(),
+            "edge": updated_edge.model_dump() if updated_edge else None,
             "message": "Edge updated successfully"
         }
     except ValueError:
