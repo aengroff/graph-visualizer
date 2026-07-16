@@ -1,8 +1,11 @@
 // Graph Visualizer - D3.js Application
 // Strict separation: graph data vs. visual layout
 
+console.log("🚀 app.js loaded successfully!");
+
 class GraphVisualizer {
     constructor() {
+        console.log("🛠️ GraphVisualizer class instantiating...");
         this.svg = null;
         this.simulation = null;
         this.nodes = [];
@@ -18,6 +21,7 @@ class GraphVisualizer {
     }
     
     init() {
+        console.log("⚙️ Starting GraphVisualizer.init()...");
         // Set up SVG
         const container = d3.select('#graph-container');
         this.width = container.node().clientWidth;
@@ -63,7 +67,9 @@ class GraphVisualizer {
         });
         
         // Create graph button
+        console.log("👉 Registering click handler for #create-graph-btn");
         d3.select('#create-graph-btn').on('click', () => {
+            console.log("🎯 #create-graph-btn clicked!");
             this.createGraph();
         });
         
@@ -347,6 +353,7 @@ class GraphVisualizer {
     }
     
     async createGraph() {
+        console.log("🧪 entering createGraph()...");
         const graphName = prompt('Enter a name for the new graph:');
         
         if (!graphName || graphName.trim() === '') {
