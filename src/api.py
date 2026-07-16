@@ -96,12 +96,9 @@ async def get_graph(graph_id: str, layout_id: Optional[str] = None):
     If layout_id is provided, returns positions from that layout.
     Otherwise, returns the first available layout or empty positions.
     """
-    # Parse UUIDs first
-    try:
-        graph_uuid = UUID(graph_id)
-        layout_uuid = UUID(layout_id) if layout_id else None
-    except ValueError:
-        raise HTTPException(status_code=400, detail="Invalid UUID format")
+    
+    graph_uuid = UUID(graph_id)
+    layout_uuid = UUID(layout_id) if layout_id else None
     
     try:
         # Validate and get graph
@@ -144,10 +141,7 @@ async def get_graph(graph_id: str, layout_id: Optional[str] = None):
 async def update_positions(layout_id: str, request: PositionUpdateRequest):
     """Update node positions for a specific layout."""
     # Parse UUIDs first
-    try:
-        layout_uuid = UUID(layout_id)
-    except ValueError:
-        raise HTTPException(status_code=400, detail="Invalid UUID format")
+    layout_uuid = UUID(layout_id)
     
     try:
         # Validate layout exists
@@ -176,10 +170,7 @@ async def update_positions(layout_id: str, request: PositionUpdateRequest):
 async def get_layouts(graph_id: str):
     """Get all layouts for a graph."""
     # Parse UUID first
-    try:
-        graph_uuid = UUID(graph_id)
-    except ValueError:
-        raise HTTPException(status_code=400, detail="Invalid UUID format")
+    graph_uuid = UUID(graph_id)
     
     try:
         graph = Graph.get_by_id(graph_uuid)
@@ -197,10 +188,7 @@ async def get_layouts(graph_id: str):
 async def get_edge_settings(layout_id: str):
     """Get edge visual settings for a layout."""
     # Parse UUID first
-    try:
-        layout_uuid = UUID(layout_id)
-    except ValueError:
-        raise HTTPException(status_code=400, detail="Invalid UUID format")
+    layout_uuid = UUID(layout_id)
     
     try:
         layout = Layout.get_by_id(layout_uuid)
@@ -223,10 +211,7 @@ async def create_node(graph_id: str, request: NodeCreateRequest):
     Automatically adds default position to all existing layouts.
     """
     # Parse UUID first
-    try:
-        graph_uuid = UUID(graph_id)
-    except ValueError:
-        raise HTTPException(status_code=400, detail="Invalid UUID format")
+    graph_uuid = UUID(graph_id)
     
     try:
         # Validate graph exists
@@ -263,10 +248,7 @@ async def create_node(graph_id: str, request: NodeCreateRequest):
 async def get_node(node_id: str):
     """Get details for a single node."""
     # Parse UUID first
-    try:
-        node_uuid = UUID(node_id)
-    except ValueError:
-        raise HTTPException(status_code=400, detail="Invalid UUID format")
+    node_uuid = UUID(node_id)
     
     try:
         node = Node.get_by_id(node_uuid)
@@ -283,10 +265,7 @@ async def get_node(node_id: str):
 async def update_node(node_id: str, request: NodeUpdateRequest):
     """Update an existing node's properties."""
     # Parse UUID first
-    try:
-        node_uuid = UUID(node_id)
-    except ValueError:
-        raise HTTPException(status_code=400, detail="Invalid UUID format")
+    node_uuid = UUID(node_id)
     
     try:
         node = Node.get_by_id(node_uuid)
@@ -321,10 +300,7 @@ async def delete_node(node_id: str):
     Cascades to delete associated edges and positions automatically.
     """
     # Parse UUID first
-    try:
-        node_uuid = UUID(node_id)
-    except ValueError:
-        raise HTTPException(status_code=400, detail="Invalid UUID format")
+    node_uuid = UUID(node_id)
     
     try:
         node = Node.get_by_id(node_uuid)
@@ -352,12 +328,9 @@ async def create_edge(graph_id: str, request: EdgeCreateRequest):
     Validates that both nodes exist and are different.
     """
     # Parse UUIDs first
-    try:
-        graph_uuid = UUID(graph_id)
-        source_uuid = UUID(request.source_id)
-        target_uuid = UUID(request.target_id)
-    except ValueError:
-        raise HTTPException(status_code=400, detail="Invalid UUID format")
+    graph_uuid = UUID(graph_id)
+    source_uuid = UUID(request.source_id)
+    target_uuid = UUID(request.target_id)
     
     try:
         # Validate graph exists
@@ -424,11 +397,8 @@ async def create_edge(graph_id: str, request: EdgeCreateRequest):
 async def get_edge(edge_id: str):
     """Get details for a single edge."""
     # Parse UUID first
-    try:
-        edge_uuid = UUID(edge_id)
-    except ValueError:
-        raise HTTPException(status_code=400, detail="Invalid UUID format")
-    
+    edge_uuid = UUID(edge_id)
+
     try:
         edge = Edge.get_by_id(edge_uuid)
         if not edge:
@@ -444,11 +414,8 @@ async def get_edge(edge_id: str):
 async def update_edge(edge_id: str, request: EdgeUpdateRequest):
     """Update an existing edge's properties."""
     # Parse UUID first
-    try:
-        edge_uuid = UUID(edge_id)
-    except ValueError:
-        raise HTTPException(status_code=400, detail="Invalid UUID format")
-    
+    edge_uuid = UUID(edge_id)
+
     try:
         edge = Edge.get_by_id(edge_uuid)
         if not edge:
@@ -483,10 +450,7 @@ async def update_edge(edge_id: str, request: EdgeUpdateRequest):
 async def delete_edge(edge_id: str):
     """Delete an edge."""
     # Parse UUID first
-    try:
-        edge_uuid = UUID(edge_id)
-    except ValueError:
-        raise HTTPException(status_code=400, detail="Invalid UUID format")
+    edge_uuid = UUID(edge_id)
     
     try:
         edge = Edge.get_by_id(edge_uuid)

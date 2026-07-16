@@ -1,5 +1,6 @@
 """Graph model - represents the container for nodes and edges."""
 
+from pydantic import BaseModel
 from typing import Optional, Dict, Any, List
 from uuid import UUID
 from datetime import datetime
@@ -7,23 +8,14 @@ from datetime import datetime
 from src.database import Database
 
 
-class Graph:
+class Graph(BaseModel):
     """Graph model representing a graph container."""
-    
-    def __init__(
-        self,
-        id: Optional[UUID] = None,
-        name: str = "",
-        description: Optional[str] = None,
-        created_at: Optional[datetime] = None,
-        updated_at: Optional[datetime] = None
-    ):
-        self.id = id
-        self.name = name
-        self.description = description
-        self.created_at = created_at
-        self.updated_at = updated_at
-    
+    id: Optional[UUID] = None
+    name: str = ""
+    description: Optional[str] = None
+    created_at: Optional[datetime] = None
+    updated_at: Optional[datetime] = None
+
     @classmethod
     def create(cls, name: str, description: Optional[str] = None) -> "Graph":
         """Create a new graph in the database."""
@@ -82,12 +74,3 @@ class Graph:
         with Database.get_cursor() as cursor:
             cursor.execute("DELETE FROM graphs WHERE id = %s", (str(self.id),))
     
-    def to_dict(self) -> Dict[str, Any]:
-        """Convert to dictionary representation."""
-        return {
-            "id": str(self.id),
-            "name": self.name,
-            "description": self.description,
-            "created_at": self.created_at.isoformat() if self.created_at else None,
-            "updated_at": self.updated_at.isoformat() if self.updated_at else None
-        }
