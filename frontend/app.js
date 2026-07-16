@@ -62,6 +62,11 @@ class GraphVisualizer {
             }
         });
         
+        // Create graph button
+        d3.select('#create-graph-btn').on('click', () => {
+            this.createGraph();
+        });
+        
         // Save layout button
         d3.select('#save-layout-btn').on('click', () => {
             this.saveLayout();
@@ -78,7 +83,7 @@ class GraphVisualizer {
         });
     }
     
-    async loadGraphs() {
+    async loadGraphs(selectGraphId = null) {
         try {
             const response = await fetch('/api/graphs');
             const data = await response.json();
@@ -92,8 +97,11 @@ class GraphVisualizer {
                     .text(graph.name);
             });
             
-            // Auto-select first graph if available
-            if (data.graphs.length > 0) {
+            // Auto-select specified graph, or first graph if available
+            if (selectGraphId) {
+                select.property('value', selectGraphId);
+                this.loadGraph(selectGraphId);
+            } else if (data.graphs.length > 0) {
                 select.property('value', data.graphs[0].id);
                 this.loadGraph(data.graphs[0].id);
             }
@@ -104,6 +112,9 @@ class GraphVisualizer {
     
     async loadGraph(graphId, layoutId = null) {
         try {
+            // Clear existing visualization
+            this.clearVisualization();
+            
             const url = layoutId 
                 ? `/api/graph/${graphId}?layout_id=${layoutId}`
                 : `/api/graph/${graphId}`;
@@ -314,6 +325,48 @@ class GraphVisualizer {
             }
         } catch (error) {
             this.showStatus('Error saving layout: ' + error.message, 'error');
+        }
+    }
+    
+    clearVisualization() {
+        // Remove all existing SVG elements
+        this.linkGroup.selectAll('*').remove();
+        this.nodeGroup.selectAll('*').remove();
+        
+        // Stop the simulation
+        if (this.simulation) {
+            this.simulation.stop();
+        }
+    }
+    
+    async createGraph() {
+        const graphName = prompt('Enter a name for the new graph:');
+        
+        if (!graphName || graphName.trim() === '') {
+            return;
+        }
+        
+        try {
+            const response = await fetch('/api/graphs', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({ name: graphName.trim() })
+            });
+            
+            if (response.ok) {
+                const data = await response.json();
+                this.showStatus(`Graph "${data.graph.name}" created successfully!`, 'success');
+                
+                // Reload graph list and select the new graph
+                await this.loadGraphs(data.graph.id);
+            } else {
+                const error = await response.json();
+                throw new Error(error.detail || 'Failed to create graph');
+            }
+        } catch (error) {
+            this.showStatus('Error creating graph: ' + error.message, 'error');
         }
     }
     
