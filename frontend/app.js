@@ -189,6 +189,13 @@ class GraphVisualizer {
     }
     
     render() {
+        // Helper function for safe link key generation
+        const getLinkId = d => {
+            const sourceId = typeof d.source === 'object' ? d.source.id : d.source;
+            const targetId = typeof d.target === 'object' ? d.target.id : d.target;
+            return `${sourceId}-${targetId}`;
+        };
+        
         // Prepare node data with positions
         const nodeData = this.nodes.map(node => {
             const pos = this.positions[node.id];
@@ -217,7 +224,7 @@ class GraphVisualizer {
         
         // Render links with visual settings
         const links = this.linkGroup.selectAll('line')
-            .data(linkData, d => `${d.source.id}-${d.target.id}`);
+            .data(linkData, getLinkId);
         
         links.exit().remove();
         

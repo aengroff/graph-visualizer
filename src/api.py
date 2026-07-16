@@ -61,6 +61,10 @@ class EdgeUpdateRequest(BaseModel):
     metadata: Optional[Dict[str, Any]] = None
 
 
+class GraphCreateRequest(BaseModel):
+    name: str
+
+
 @app.on_event("startup")
 async def startup_event():
     """Initialize database connection pool on startup."""
@@ -83,6 +87,21 @@ async def list_graphs():
     try:
         graphs = Graph.list_all()
         return {"graphs": [g.model_dump() for g in graphs]}
+    except Exception as e:
+        traceback.print_exc()
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@app.post("/api/graphs", status_code=201)
+async def create_graph(request: GraphCreateRequest):
+    """Create a new graph with a default layout."""
+    try:
+        graph = Graph.create(name=request.name)
+        return {
+            "success": True,
+            "graph": graph.model_dump(),
+            "message": f"Graph '{graph.name}' created successfully"
+        }
     except Exception as e:
         traceback.print_exc()
         raise HTTPException(status_code=500, detail=str(e))

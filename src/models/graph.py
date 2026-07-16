@@ -18,7 +18,7 @@ class Graph(BaseModel):
 
     @classmethod
     def create(cls, name: str, description: Optional[str] = None) -> "Graph":
-        """Create a new graph in the database."""
+        """Create a new graph in the database and auto-create a default layout."""
         with Database.get_cursor() as cursor:
             cursor.execute(
                 """
@@ -29,7 +29,18 @@ class Graph(BaseModel):
                 (name, description)
             )
             row = cursor.fetchone()
-            return cls(**row)
+            graph = cls(**row)
+            
+            # Auto-create a default layout for this graph
+            cursor.execute(
+                """
+                INSERT INTO layouts (graph_id, name, description)
+                VALUES (%s, %s, %s)
+                """,
+                (str(graph.id), "Default Layout", "Auto-generated default layout")
+            )
+            
+            return graph
     
     @classmethod
     def get_by_id(cls, graph_id: UUID) -> Optional["Graph"]:
