@@ -1,5 +1,6 @@
 """FastAPI application for the graph visualizer."""
 
+import traceback
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
@@ -83,6 +84,7 @@ async def list_graphs():
         graphs = Graph.list_all()
         return {"graphs": [g.model_dump() for g in graphs]}
     except Exception as e:
+        traceback.print_exc()
         raise HTTPException(status_code=500, detail=str(e))
 
 
@@ -94,27 +96,34 @@ async def get_graph(graph_id: str, layout_id: Optional[str] = None):
     If layout_id is provided, returns positions from that layout.
     Otherwise, returns the first available layout or empty positions.
     """
+    # Parse UUIDs first
+    try:
+        graph_uuid = UUID(graph_id)
+        layout_uuid = UUID(layout_id) if layout_id else None
+    except ValueError:
+        raise HTTPException(status_code=400, detail="Invalid UUID format")
+    
     try:
         # Validate and get graph
-        graph = Graph.get_by_id(UUID(graph_id))
+        graph = Graph.get_by_id(graph_uuid)
         if not graph:
             raise HTTPException(status_code=404, detail="Graph not found")
         
         # Get nodes and edges
-        nodes = Node.get_by_graph(UUID(graph_id))
-        edges = Edge.get_by_graph(UUID(graph_id))
+        nodes = Node.get_by_graph(graph_uuid)
+        edges = Edge.get_by_graph(graph_uuid)
         
         # Get layout and positions
         positions = {}
         layout = None
         
-        if layout_id:
-            layout = Layout.get_by_id(UUID(layout_id))
+        if layout_uuid:
+            layout = Layout.get_by_id(layout_uuid)
             if layout and layout.graph_id == graph.id:
                 positions = layout.get_node_positions()
         else:
             # Get first available layout
-            layouts = Layout.get_by_graph(UUID(graph_id))
+            layouts = Layout.get_by_graph(graph_uuid)
             if layouts:
                 layout = layouts[0]
                 positions = layout.get_node_positions()
@@ -126,64 +135,82 @@ async def get_graph(graph_id: str, layout_id: Optional[str] = None):
             "layout": layout.model_dump() if layout else None,
             "positions": positions
         }
-    except ValueError:
-        raise HTTPException(status_code=400, detail="Invalid UUID format")
     except Exception as e:
+        traceback.print_exc()
         raise HTTPException(status_code=500, detail=str(e))
 
 
 @app.post("/api/layout/{layout_id}/positions")
 async def update_positions(layout_id: str, request: PositionUpdateRequest):
     """Update node positions for a specific layout."""
+    # Parse UUIDs first
+    try:
+        layout_uuid = UUID(layout_id)
+    except ValueError:
+        raise HTTPException(status_code=400, detail="Invalid UUID format")
+    
     try:
         # Validate layout exists
-        layout = Layout.get_by_id(UUID(layout_id))
+        layout = Layout.get_by_id(layout_uuid)
         if not layout:
             raise HTTPException(status_code=404, detail="Layout not found")
         
         # Update positions
         for pos in request.positions:
-            layout.set_node_position(UUID(pos.node_id), pos.x, pos.y)
+            try:
+                node_uuid = UUID(pos.node_id)
+            except ValueError:
+                raise HTTPException(status_code=400, detail=f"Invalid UUID format for node_id: {pos.node_id}")
+            layout.set_node_position(node_uuid, pos.x, pos.y)
         
         return {
             "success": True,
             "message": f"Updated {len(request.positions)} node positions"
         }
-    except ValueError:
-        raise HTTPException(status_code=400, detail="Invalid UUID format")
     except Exception as e:
+        traceback.print_exc()
         raise HTTPException(status_code=500, detail=str(e))
 
 
 @app.get("/api/graph/{graph_id}/layouts")
 async def get_layouts(graph_id: str):
     """Get all layouts for a graph."""
+    # Parse UUID first
     try:
-        graph = Graph.get_by_id(UUID(graph_id))
+        graph_uuid = UUID(graph_id)
+    except ValueError:
+        raise HTTPException(status_code=400, detail="Invalid UUID format")
+    
+    try:
+        graph = Graph.get_by_id(graph_uuid)
         if not graph:
             raise HTTPException(status_code=404, detail="Graph not found")
         
-        layouts = Layout.get_by_graph(UUID(graph_id))
+        layouts = Layout.get_by_graph(graph_uuid)
         return {"layouts": [l.model_dump() for l in layouts]}
-    except ValueError:
-        raise HTTPException(status_code=400, detail="Invalid UUID format")
     except Exception as e:
+        traceback.print_exc()
         raise HTTPException(status_code=500, detail=str(e))
 
 
 @app.get("/api/layout/{layout_id}/edge-settings")
 async def get_edge_settings(layout_id: str):
     """Get edge visual settings for a layout."""
+    # Parse UUID first
     try:
-        layout = Layout.get_by_id(UUID(layout_id))
+        layout_uuid = UUID(layout_id)
+    except ValueError:
+        raise HTTPException(status_code=400, detail="Invalid UUID format")
+    
+    try:
+        layout = Layout.get_by_id(layout_uuid)
         if not layout:
             raise HTTPException(status_code=404, detail="Layout not found")
         
         settings = layout.get_edge_settings()
         return {"settings": settings}
-    except ValueError:
-        raise HTTPException(status_code=400, detail="Invalid UUID format")
     except Exception as e:
+        traceback.print_exc()
         raise HTTPException(status_code=500, detail=str(e))
 
 
@@ -195,22 +222,28 @@ async def create_node(graph_id: str, request: NodeCreateRequest):
     Create a new node in a graph.
     Automatically adds default position to all existing layouts.
     """
+    # Parse UUID first
+    try:
+        graph_uuid = UUID(graph_id)
+    except ValueError:
+        raise HTTPException(status_code=400, detail="Invalid UUID format")
+    
     try:
         # Validate graph exists
-        graph = Graph.get_by_id(UUID(graph_id))
+        graph = Graph.get_by_id(graph_uuid)
         if not graph:
             raise HTTPException(status_code=404, detail="Graph not found")
         
         # Create the node
         node = Node.create(
-            graph_id=UUID(graph_id),
+            graph_id=graph_uuid,
             label=request.label,
             node_type=request.node_type,
             metadata=request.metadata
         )
         
         # Add default position to all layouts for this graph
-        layouts = Layout.get_by_graph(UUID(graph_id))
+        layouts = Layout.get_by_graph(graph_uuid)
         for layout in layouts:
             # Default position at (100, 100) - frontend will handle repositioning
             assert node.id is not None, "Node ID should not be None after creation"
@@ -221,32 +254,42 @@ async def create_node(graph_id: str, request: NodeCreateRequest):
             "node": node.model_dump(),
             "message": f"Node created and added to {len(layouts)} layout(s)"
         }
-    except ValueError:
-        raise HTTPException(status_code=400, detail="Invalid UUID format")
     except Exception as e:
+        traceback.print_exc()
         raise HTTPException(status_code=500, detail=str(e))
 
 
 @app.get("/api/nodes/{node_id}")
 async def get_node(node_id: str):
     """Get details for a single node."""
+    # Parse UUID first
     try:
-        node = Node.get_by_id(UUID(node_id))
+        node_uuid = UUID(node_id)
+    except ValueError:
+        raise HTTPException(status_code=400, detail="Invalid UUID format")
+    
+    try:
+        node = Node.get_by_id(node_uuid)
         if not node:
             raise HTTPException(status_code=404, detail="Node not found")
         
         return {"node": node.model_dump()}
-    except ValueError:
-        raise HTTPException(status_code=400, detail="Invalid UUID format")
     except Exception as e:
+        traceback.print_exc()
         raise HTTPException(status_code=500, detail=str(e))
 
 
 @app.put("/api/nodes/{node_id}")
 async def update_node(node_id: str, request: NodeUpdateRequest):
     """Update an existing node's properties."""
+    # Parse UUID first
     try:
-        node = Node.get_by_id(UUID(node_id))
+        node_uuid = UUID(node_id)
+    except ValueError:
+        raise HTTPException(status_code=400, detail="Invalid UUID format")
+    
+    try:
+        node = Node.get_by_id(node_uuid)
         if not node:
             raise HTTPException(status_code=404, detail="Node not found")
         
@@ -258,7 +301,7 @@ async def update_node(node_id: str, request: NodeUpdateRequest):
         )
         
         # Fetch updated node
-        updated_node = Node.get_by_id(UUID(node_id))
+        updated_node = Node.get_by_id(node_uuid)
         
         assert updated_node is not None, "Updated node should not be None"
         return {
@@ -266,9 +309,8 @@ async def update_node(node_id: str, request: NodeUpdateRequest):
             "node": updated_node.model_dump(),
             "message": "Node updated successfully"
         }
-    except ValueError:
-        raise HTTPException(status_code=400, detail="Invalid UUID format")
     except Exception as e:
+        traceback.print_exc()
         raise HTTPException(status_code=500, detail=str(e))
 
 
@@ -278,8 +320,14 @@ async def delete_node(node_id: str):
     Delete a node.
     Cascades to delete associated edges and positions automatically.
     """
+    # Parse UUID first
     try:
-        node = Node.get_by_id(UUID(node_id))
+        node_uuid = UUID(node_id)
+    except ValueError:
+        raise HTTPException(status_code=400, detail="Invalid UUID format")
+    
+    try:
+        node = Node.get_by_id(node_uuid)
         if not node:
             raise HTTPException(status_code=404, detail="Node not found")
         
@@ -290,9 +338,8 @@ async def delete_node(node_id: str):
             "success": True,
             "message": f"Node '{node_label}' deleted successfully"
         }
-    except ValueError:
-        raise HTTPException(status_code=400, detail="Invalid UUID format")
     except Exception as e:
+        traceback.print_exc()
         raise HTTPException(status_code=500, detail=str(e))
 
 
@@ -304,21 +351,29 @@ async def create_edge(graph_id: str, request: EdgeCreateRequest):
     Create a new edge between two nodes.
     Validates that both nodes exist and are different.
     """
+    # Parse UUIDs first
+    try:
+        graph_uuid = UUID(graph_id)
+        source_uuid = UUID(request.source_id)
+        target_uuid = UUID(request.target_id)
+    except ValueError:
+        raise HTTPException(status_code=400, detail="Invalid UUID format")
+    
     try:
         # Validate graph exists
-        graph = Graph.get_by_id(UUID(graph_id))
+        graph = Graph.get_by_id(graph_uuid)
         if not graph:
             raise HTTPException(status_code=404, detail="Graph not found")
         
         # Validate source and target are different
-        if request.source_id == request.target_id:
+        if source_uuid == target_uuid:
             raise HTTPException(
                 status_code=400,
                 detail="Source and target nodes must be different"
             )
         
         # Validate source node exists
-        source_node = Node.get_by_id(UUID(request.source_id))
+        source_node = Node.get_by_id(source_uuid)
         if not source_node:
             raise HTTPException(status_code=404, detail="Source node not found")
         
@@ -329,7 +384,7 @@ async def create_edge(graph_id: str, request: EdgeCreateRequest):
             )
         
         # Validate target node exists
-        target_node = Node.get_by_id(UUID(request.target_id))
+        target_node = Node.get_by_id(target_uuid)
         if not target_node:
             raise HTTPException(status_code=404, detail="Target node not found")
         
@@ -341,9 +396,9 @@ async def create_edge(graph_id: str, request: EdgeCreateRequest):
         
         # Create the edge
         edge = Edge.create(
-            graph_id=UUID(graph_id),
-            source_id=UUID(request.source_id),
-            target_id=UUID(request.target_id),
+            graph_id=graph_uuid,
+            source_id=source_uuid,
+            target_id=target_uuid,
             relationship_type=request.relationship_type,
             metadata=request.metadata
         )
@@ -354,8 +409,6 @@ async def create_edge(graph_id: str, request: EdgeCreateRequest):
             "edge": edge.model_dump() if edge else None,
             "message": "Edge created successfully"
         }
-    except ValueError:
-        raise HTTPException(status_code=400, detail="Invalid UUID format")
     except Exception as e:
         # Handle unique constraint violation
         if "unique_edge" in str(e).lower():
@@ -363,29 +416,41 @@ async def create_edge(graph_id: str, request: EdgeCreateRequest):
                 status_code=409,
                 detail="An edge with this relationship already exists between these nodes"
             )
+        traceback.print_exc()
         raise HTTPException(status_code=500, detail=str(e))
 
 
 @app.get("/api/edges/{edge_id}")
 async def get_edge(edge_id: str):
     """Get details for a single edge."""
+    # Parse UUID first
     try:
-        edge = Edge.get_by_id(UUID(edge_id))
+        edge_uuid = UUID(edge_id)
+    except ValueError:
+        raise HTTPException(status_code=400, detail="Invalid UUID format")
+    
+    try:
+        edge = Edge.get_by_id(edge_uuid)
         if not edge:
             raise HTTPException(status_code=404, detail="Edge not found")
         
         return {"edge": edge.model_dump()}
-    except ValueError:
-        raise HTTPException(status_code=400, detail="Invalid UUID format")
     except Exception as e:
+        traceback.print_exc()
         raise HTTPException(status_code=500, detail=str(e))
 
 
 @app.put("/api/edges/{edge_id}")
 async def update_edge(edge_id: str, request: EdgeUpdateRequest):
     """Update an existing edge's properties."""
+    # Parse UUID first
     try:
-        edge = Edge.get_by_id(UUID(edge_id))
+        edge_uuid = UUID(edge_id)
+    except ValueError:
+        raise HTTPException(status_code=400, detail="Invalid UUID format")
+    
+    try:
+        edge = Edge.get_by_id(edge_uuid)
         if not edge:
             raise HTTPException(status_code=404, detail="Edge not found")
         
@@ -396,15 +461,13 @@ async def update_edge(edge_id: str, request: EdgeUpdateRequest):
         )
         
         # Fetch updated edge
-        updated_edge = Edge.get_by_id(UUID(edge_id))
+        updated_edge = Edge.get_by_id(edge_uuid)
         
         return {
             "success": True,
             "edge": updated_edge.model_dump() if updated_edge else None,
             "message": "Edge updated successfully"
         }
-    except ValueError:
-        raise HTTPException(status_code=400, detail="Invalid UUID format")
     except Exception as e:
         # Handle unique constraint violation
         if "unique_edge" in str(e).lower():
@@ -412,14 +475,21 @@ async def update_edge(edge_id: str, request: EdgeUpdateRequest):
                 status_code=409,
                 detail="An edge with this relationship already exists between these nodes"
             )
+        traceback.print_exc()
         raise HTTPException(status_code=500, detail=str(e))
 
 
 @app.delete("/api/edges/{edge_id}")
 async def delete_edge(edge_id: str):
     """Delete an edge."""
+    # Parse UUID first
     try:
-        edge = Edge.get_by_id(UUID(edge_id))
+        edge_uuid = UUID(edge_id)
+    except ValueError:
+        raise HTTPException(status_code=400, detail="Invalid UUID format")
+    
+    try:
+        edge = Edge.get_by_id(edge_uuid)
         if not edge:
             raise HTTPException(status_code=404, detail="Edge not found")
         
@@ -429,9 +499,8 @@ async def delete_edge(edge_id: str):
             "success": True,
             "message": "Edge deleted successfully"
         }
-    except ValueError:
-        raise HTTPException(status_code=400, detail="Invalid UUID format")
     except Exception as e:
+        traceback.print_exc()
         raise HTTPException(status_code=500, detail=str(e))
 
 
