@@ -155,6 +155,30 @@ async def get_graph(graph_id: str, layout_id: Optional[str] = None):
         traceback.print_exc()
         raise HTTPException(status_code=500, detail=str(e))
 
+@app.delete("/api/graph/{graph_id}")
+async def delete_graph(graph_id: str):
+    """
+    Delete a graph and all associated nodes, edges, and layouts.
+    """
+    # Parse UUID first
+    graph_uuid = UUID(graph_id)
+    
+    try:
+        graph = Graph.get_by_id(graph_uuid)
+        if not graph:
+            raise HTTPException(status_code=404, detail="Graph not found")
+        
+        graph_label = graph.name
+        graph.delete()
+        
+        return {
+            "success": True,
+            "message": f"Graph '{graph_label}' deleted successfully"
+        }
+    except Exception as e:
+        traceback.print_exc()
+        raise HTTPException(status_code=500, detail=str(e))
+
 
 @app.post("/api/layout/{layout_id}/positions")
 async def update_positions(layout_id: str, request: PositionUpdateRequest):
