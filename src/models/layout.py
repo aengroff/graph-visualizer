@@ -1,30 +1,23 @@
 """Layout model - represents visual configurations separate from graph data."""
 
+import json
+from datetime import datetime
+from pydantic import BaseModel
 from typing import Optional, Dict, Any, List, Tuple
 from uuid import UUID
 
 from src.database import Database
 
 
-class Layout:
+class Layout(BaseModel):
     """Layout model representing visual configuration for a graph."""
-    
-    def __init__(
-        self,
-        id: Optional[UUID] = None,
-        graph_id: Optional[UUID] = None,
-        name: str = "",
-        description: Optional[str] = None,
-        created_at: Optional[str] = None,
-        updated_at: Optional[str] = None
-    ):
-        self.id = id
-        self.graph_id = graph_id
-        self.name = name
-        self.description = description
-        self.created_at = created_at
-        self.updated_at = updated_at
-    
+    id: Optional[UUID] = None
+    graph_id: Optional[UUID] = None
+    name: str = ""
+    description: Optional[str] = None
+    created_at: Optional[datetime] = None
+    updated_at: Optional[datetime] = None
+
     @classmethod
     def create(
         cls,
@@ -102,7 +95,7 @@ class Layout:
                 ON CONFLICT (layout_id, relationship_type)
                 DO UPDATE SET settings = EXCLUDED.settings
                 """,
-                (str(self.id), relationship_type, Database._to_json(settings))
+                (str(self.id), relationship_type, json.dumps(settings))
             )
     
     def get_edge_settings(self) -> Dict[str, Dict[str, Any]]:
@@ -119,13 +112,3 @@ class Layout:
         with Database.get_cursor() as cursor:
             cursor.execute("DELETE FROM layouts WHERE id = %s", (str(self.id),))
     
-    def to_dict(self) -> Dict[str, Any]:
-        """Convert to dictionary representation."""
-        return {
-            "id": str(self.id),
-            "graph_id": str(self.graph_id),
-            "name": self.name,
-            "description": self.description,
-            "created_at": self.created_at,
-            "updated_at": self.updated_at
-        }

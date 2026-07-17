@@ -1,30 +1,23 @@
 """Node model - represents graph nodes (data structure only)."""
 
+import json  # Added standard library import
+from datetime import datetime  # Added standard library import
+from pydantic import BaseModel
 from typing import Optional, Dict, Any, List
 from uuid import UUID
 
 from src.database import Database
 
 
-class Node:
+class Node(BaseModel):
     """Node model representing a graph node."""
-    
-    def __init__(
-        self,
-        id: Optional[UUID] = None,
-        graph_id: Optional[UUID] = None,
-        label: str = "",
-        node_type: Optional[str] = None,
-        metadata: Optional[Dict[str, Any]] = None,
-        created_at: Optional[str] = None
-    ):
-        self.id = id
-        self.graph_id = graph_id
-        self.label = label
-        self.node_type = node_type
-        self.metadata = metadata or {}
-        self.created_at = created_at
-    
+    id: Optional[UUID] = None
+    graph_id: Optional[UUID] = None
+    label: str = ""
+    node_type: Optional[str] = None
+    metadata: Optional[Dict[str, Any]] = None
+    created_at: Optional[datetime] = None
+
     @classmethod
     def create(
         cls,
@@ -41,7 +34,8 @@ class Node:
                 VALUES (%s, %s, %s, %s)
                 RETURNING id, graph_id, label, node_type, metadata, created_at
                 """,
-                (str(graph_id), label, node_type, Database._to_json(metadata or {}))
+                # Fixed Line 44: Using standard json.dumps directly
+                (str(graph_id), label, node_type, json.dumps(metadata or {}))
             )
             row = cursor.fetchone()
             return cls(**row)
@@ -88,30 +82,11 @@ class Node:
                 SET label = %s, node_type = %s, metadata = %s
                 WHERE id = %s
                 """,
-                (self.label, self.node_type, Database._to_json(self.metadata), str(self.id))
+                (self.label, self.node_type, json.dumps(self.metadata), str(self.id))
             )
     
     def delete(self) -> None:
         """Delete the node (cascades to edges and positions)."""
         with Database.get_cursor() as cursor:
             cursor.execute("DELETE FROM nodes WHERE id = %s", (str(self.id),))
-    
-    def to_dict(self) -> Dict[str, Any]:
-        """Convert to dictionary representation."""
-        return {
-            "id": str(self.id),
-            "graph_id": str(self.graph_id),
-            "label": self.label,
-            "node_type": self.node_type,
-            "metadata": self.metadata,
-            "created_at": self.created_at
-        }
-
-
-# Helper method for Database class
-def _to_json(data: Dict[str, Any]) -> str:
-    """Convert dict to JSON string for JSONB columns."""
-    import json
-    return json.dumps(data)
-
-Database._to_json = staticmethod(_to_json)
+   
