@@ -519,6 +519,16 @@
                     document.getElementById('node-type').value = '';
                     document.getElementById('node-metadata').value = '';
                     nodeGraphAutocomplete.clear();
+
+                    // Inside the Add Node submit listener, after response.ok:
+                    const nodeGraphId = document.getElementById('node-graph-select').value;
+                    const edgeGraphId = document.getElementById('edge-graph-select').value;
+
+                    // If we are looking at the same graph on the edge-creation side...
+                    if (nodeGraphId === edgeGraphId) {
+                        // Re-run the function that pulls the nodes for the edge form
+                        await loadNodesForEdgeForm(edgeGraphId); 
+                    }
                 } else {
                     const error = await response.json();
                     showStatus(`Error: ${error.detail || 'Failed to create node'}`, 'error');
