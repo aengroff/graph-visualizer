@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Delete Graph Elements</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* ... Reuse styles from add-elements.html ... */
+        .autocomplete-container { position: relative; }
+        .autocomplete-dropdown {
+            position: absolute; top: 100%; left: 0; right: 0;
+            max-height: 200px; overflow-y: auto; background: white;
+            border: 1px solid #d1d5db; border-top: none;
+            border-radius: 0 0 0.375rem 0.375rem; z-index: 10; display: none;
+        }
+        .autocomplete-dropdown.active { display: block; }
+        .autocomplete-item { padding: 0.5rem 0.75rem; cursor: pointer; transition: background-color 0.15s; }
+        .autocomplete-item:hover, .autocomplete-item.highlighted { background-color: #f3f4f6; }
+    </style>
+</head>
+<body class="bg-gray-100 min-h-screen py-8">
+    <div class="container mx-auto px-4 max-w-6xl">
+        <!-- Header -->
+        <div class="mb-8 flex justify-between items-center">
+            <h1 class="text-3xl font-bold text-gray-800">Delete Graph Elements</h1>
+            <a href="/static/index.html" class="bg-blue-500 hover:bg-blue-600 text-white px-4 py-2 rounded-lg transition">
+                ← Back to Visualizer
+            </a>
+        </div>
+
+        <!-- Status Toast (reused logic) -->
+        <div id="status-toast" class="hidden fixed top-4 right-4 max-w-md bg-white shadow-lg rounded-lg p-4 border-l-4 z-50">
+            <div class="flex items-start">
+                <div class="flex-1"><p id="status-message" class="text-sm font-medium"></p></div>
+                <button onclick="hideStatus()" class="ml-4 text-gray-400 hover:text-gray-600">
+                    <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z" clip-rule="evenodd"></path></svg>
+                </button>
+            </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+            <!-- Delete Node Card -->
+            <div class="bg-white rounded-lg shadow-md p-6">
+                <h2 class="text-2xl font-semibold text-red-600 mb-6">Delete Node</h2>
+                <form id="delete-node-form" class="space-y-4">
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-2">Select Graph *</label>
+                        <div id="node-graph-autocomplete" class="autocomplete-container">
+                            <input type="text" class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-red-500" placeholder="Search graphs..." autocomplete="off">
+                            <div class="autocomplete-dropdown"></div>
+                        </div>
+                        <input type="hidden" id="node-graph-id" required>
+                    </div>
+
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-2">Select Node to Delete *</label>
+                        <div id="node-select-autocomplete" class="autocomplete-container">
+                            <input type="text" class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-red-500" placeholder="Select a graph first..." autocomplete="off" disabled>
+                            <div class="autocomplete-dropdown"></div>
+                        </div>
+                        <input type="hidden" id="node-to-delete-id" required>
+                    </div>
+
+                    <div id="node-warning" class="hidden p-3 bg-red-50 text-red-700 text-xs rounded border border-red-200">
+                        Warning: Deleting this node will also delete all connected edges.
+                    </div>
+
+                    <button type="submit" class="w-full bg-red-500 hover:bg-red-600 text-white font-semibold py-2 px-4 rounded-lg transition">
+                        Permanently Delete Node
+                    </button>
+                </form>
+            </div>
+
+            <!-- Delete Edge Card -->
+            <div class="bg-white rounded-lg shadow-md p-6">
+                <h2 class="text-2xl font-semibold text-red-600 mb-6">Delete Edge</h2>
+                <form id="delete-edge-form" class="space-y-4">
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-2">Select Graph *</label>
+                        <div id="edge-graph-autocomplete" class="autocomplete-container">
+                            <input type="text" class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-red-500" placeholder="Search graphs..." autocomplete="off">
+                            <div class="autocomplete-dropdown"></div>
+                        </div>
+                        <input type="hidden" id="edge-graph-id" required>
+                    </div>
+
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-2">Select Edge to Delete *</label>
+                        <div id="edge-select-autocomplete" class="autocomplete-container">
+                            <input type="text" class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-red-500" placeholder="Select a graph first..." autocomplete="off" disabled>
+                            <div class="autocomplete-dropdown"></div>
+                        </div>
+                        <input type="hidden" id="edge-to-delete-id" required>
+                    </div>
+
+                    <button type="submit" class="w-full bg-red-500 hover:bg-red-600 text-white font-semibold py-2 px-4 rounded-lg transition">
+                        Permanently Delete Edge
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ... (Include Autocomplete class and toast functions exactly as in add-elements.html) ...
+
+        let nodeGraphAuto, edgeGraphAuto, nodeSelectAuto, edgeSelectAuto;
+
+        async function init() {
+            try {
+                const res = await fetch('/api/graphs');
+                const { graphs } = await res.json();
+
+                nodeGraphAuto = new Autocomplete('node-graph-autocomplete', {
+                    hiddenInput: document.getElementById('node-graph-id'),
+                    onSelect: (g) => loadElements(g.id, 'node')
+                });
+                nodeGraphAuto.setItems(graphs);
+
+                edgeGraphAuto = new Autocomplete('edge-graph-autocomplete', {
+                    hiddenInput: document.getElementById('edge-graph-id'),
+                    onSelect: (g) => loadElements(g.id, 'edge')
+                });
+                edgeGraphAuto.setItems(graphs);
+
+                nodeSelectAuto = new Autocomplete('node-select-autocomplete', {
+                    hiddenInput: document.getElementById('node-to-delete-id'),
+                    displayKey: 'label',
+                    onSelect: () => document.getElementById('node-warning').classList.remove('hidden')
+                });
+
+                edgeSelectAuto = new Autocomplete('edge-select-autocomplete', {
+                    hiddenInput: document.getElementById('edge-to-delete-id'),
+                    displayKey: 'displayLabel'
+                });
+            } catch (e) { showStatus('Error loading graphs', 'error'); }
+        }
+
+        async function loadElements(graphId, type) {
+            try {
+                const res = await fetch(`/api/graph/${graphId}`);
+                const data = await res.json();
+                
+                if (type === 'node') {
+                    nodeSelectAuto.setItems(data.nodes);
+                    nodeSelectAuto.enable();
+                } else {
+                    const nodeMap = Object.fromEntries(data.nodes.map(n => [n.id, n.label]));
+                    const edges = data.edges.map(e => ({
+                        ...e,
+                        displayLabel: `${nodeMap[e.source_id]} → [${e.relationship_type || 'relates'}] → ${nodeMap[e.target_id]}`
+                    }));
+                    edgeSelectAuto.setItems(edges);
+                    edgeSelectAuto.enable();
+                }
+            } catch (e) { showStatus('Error loading graph contents', 'error'); }
+        }
+
+        document.getElementById('delete-node-form').onsubmit = async (e) => {
+            e.preventDefault();
+            const id = document.getElementById('node-to-delete-id').value;
+            if (!id || !confirm('Are you sure? This will delete the node and ALL connected edges.')) return;
+
+            try {
+                const res = await fetch(`/api/nodes/${id}`, { method: 'DELETE' });
+                if (res.ok) {
+                    showStatus('Node deleted successfully', 'success');
+                    nodeSelectAuto.clear();
+                    document.getElementById('node-warning').classList.add('hidden');
+                    loadElements(document.getElementById('node-graph-id').value, 'node');
+                }
+            } catch (e) { showStatus('Delete failed', 'error'); }
+        };
+
+        document.getElementById('delete-edge-form').onsubmit = async (e) => {
+            e.preventDefault();
+            const id = document.getElementById('edge-to-delete-id').value;
+            if (!id || !confirm('Are you sure you want to delete this edge?')) return;
+
+            try {
+                const res = await fetch(`/api/edges/${id}`, { method: 'DELETE' });
+                if (res.ok) {
+                    showStatus('Edge deleted successfully', 'success');
+                    edgeSelectAuto.clear();
+                    loadElements(document.getElementById('edge-graph-id').value, 'edge');
+                }
+            } catch (e) { showStatus('Delete failed', 'error'); }
+        };
+
+        document.addEventListener('DOMContentLoaded', init);
+    </script>
+</body>
+</html>
