@@ -520,14 +520,13 @@
                     document.getElementById('node-metadata').value = '';
                     nodeGraphAutocomplete.clear();
 
-                    // Inside the Add Node submit listener, after response.ok:
-                    const nodeGraphId = document.getElementById('node-graph-select').value;
-                    const edgeGraphId = document.getElementById('edge-graph-select').value;
-
+                    // Check if the edge form has the same graph selected
+                    const edgeGraphId = document.getElementById('edge-graph-id').value;
+                    
                     // If we are looking at the same graph on the edge-creation side...
-                    if (nodeGraphId === edgeGraphId) {
+                    if (graphId === edgeGraphId) {
                         // Re-run the function that pulls the nodes for the edge form
-                        await loadNodesForEdgeForm(edgeGraphId); 
+                        await loadNodesForGraph(edgeGraphId);
                     }
                 } else {
                     const error = await response.json();
