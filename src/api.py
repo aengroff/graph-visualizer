@@ -57,6 +57,8 @@ class EdgeCreateRequest(BaseModel):
 
 
 class EdgeUpdateRequest(BaseModel):
+    source_id: Optional[str] = None
+    target_id: Optional[str] = None
     relationship_type: Optional[str] = None
     metadata: Optional[Dict[str, Any]] = None
 
@@ -79,6 +81,17 @@ async def startup_event():
 async def shutdown_event():
     """Close database connections on shutdown."""
     Database.close()
+
+
+@app.get("/api/relationship-types")
+async def list_relationship_types():
+    """List all unique relationship types."""
+    try:
+        types = Edge.get_unique_types()
+        return {"types": types}
+    except Exception as e:
+        traceback.print_exc()
+        raise HTTPException(status_code=500, detail=str(e))
 
 
 @app.get("/api/graphs")
@@ -464,6 +477,12 @@ async def update_edge(edge_id: str, request: EdgeUpdateRequest):
         if not edge:
             raise HTTPException(status_code=404, detail="Edge not found")
         
+        # Update source/target if provided
+        if request.source_id:
+            edge.source_id = UUID(request.source_id)
+        if request.target_id:
+            edge.target_id = UUID(request.target_id)
+            
         # Update only provided fields
         edge.update(
             relationship_type=request.relationship_type,
