@@ -94,6 +94,24 @@ async def list_relationship_types():
         raise HTTPException(status_code=500, detail=str(e))
 
 
+@app.get("/api/graphs/{graph_id}/edges")
+async def list_graph_edges(graph_id: str):
+    """List all edges for a specific graph."""
+    graph_uuid = UUID(graph_id)
+    
+    try:
+        # Validate graph exists
+        graph = Graph.get_by_id(graph_uuid)
+        if not graph:
+            raise HTTPException(status_code=404, detail="Graph not found")
+        
+        edges = Edge.get_by_graph(graph_uuid)
+        return {"edges": [e.model_dump() for e in edges]}
+    except Exception as e:
+        traceback.print_exc()
+        raise HTTPException(status_code=500, detail=str(e))
+
+
 @app.get("/api/graphs")
 async def list_graphs():
     """List all graphs."""
