@@ -83,13 +83,22 @@ class Edge(BaseModel):
             cursor.execute(
                 """
                 UPDATE edges
-                SET relationship_type = %s, metadata = %s
+                SET source_id = %s, target_id = %s, relationship_type = %s, metadata = %s
                 WHERE id = %s
                 """,
-                (self.relationship_type, json.dumps(self.metadata), str(self.id))
+                (str(self.source_id), str(self.target_id), self.relationship_type, json.dumps(self.metadata), str(self.id))
             )
     
     def delete(self) -> None:
         """Delete the edge."""
         with Database.get_cursor() as cursor:
             cursor.execute("DELETE FROM edges WHERE id = %s", (str(self.id),))
+
+    @classmethod
+    def get_unique_types(cls) -> List[str]:
+        """Get all unique relationship types from the database."""
+        with Database.get_cursor() as cursor:
+            cursor.execute(
+                "SELECT DISTINCT relationship_type FROM edges WHERE relationship_type IS NOT NULL ORDER BY relationship_type"
+            )
+            return [row["relationship_type"] for row in cursor.fetchall()]
