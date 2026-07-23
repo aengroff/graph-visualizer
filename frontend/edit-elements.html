@@ -1,63 +1,4 @@
-<!-- ... Header and Styles similar to add-elements.html ... -->
-<!-- Added logic for "Editable" Autocomplete for Relationship Type -->
-
-<div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
-    <!-- Edit Node Card -->
-    <div class="bg-white rounded-lg shadow-md p-6">
-        <h2 class="text-2xl font-semibold text-gray-800 mb-6">Edit Node</h2>
-        <form id="edit-node-form" class="space-y-4">
-            <!-- Graph and then Node Selection -->
-            <!-- ... -->
-            <div>
-                <label class="block text-sm font-medium text-gray-700 mb-2">Select Node to Edit *</label>
-                <div id="node-select-autocomplete" class="autocomplete-container">
-                    <input type="text" class="w-full px-3 py-2 border border-gray-300 rounded-lg" placeholder="Select a graph first..." disabled>
-                    <div class="autocomplete-dropdown"></div>
-                </div>
-                <input type="hidden" id="edit-node-id" required>
-            </div>
-            
-            <!-- Fields populated upon selection -->
-            <div>
-                <label for="edit-node-label" class="block text-sm font-medium text-gray-700 mb-2">Label</label>
-                <input type="text" id="edit-node-label" class="w-full px-3 py-2 border border-gray-300 rounded-lg">
-            </div>
-            <!-- ... other fields ... -->
-            <button type="submit" class="w-full bg-blue-500 hover:bg-blue-600 text-white font-semibold py-2 px-4 rounded-lg">
-                Update Node
-            </button>
-        </form>
-    </div>
-
-    <!-- Edit Edge Card -->
-    <div class="bg-white rounded-lg shadow-md p-6">
-        <h2 class="text-2xl font-semibold text-gray-800 mb-6">Edit Edge</h2>
-        <form id="edit-edge-form" class="space-y-4">
-            <!-- Graph and then Edge Selection -->
-            <div>
-                <label class="block text-sm font-medium text-gray-700 mb-2">Select Edge to Edit *</label>
-                <div id="edge-select-autocomplete" class="autocomplete-container">
-                    <input type="text" class="w-full px-3 py-2 border border-gray-300 rounded-lg" placeholder="Select a graph first..." disabled>
-                    <div class="autocomplete-dropdown"></div>
-                </div>
-                <input type="hidden" id="edit-edge-id" required>
-            </div>
-
-            <!-- Relationship Type with "Combo-box" behavior -->
-            <div>
-                <label class="block text-sm font-medium text-gray-700 mb-2">Relationship Type</label>
-                <div id="rel-type-autocomplete" class="autocomplete-container">
-                    <input type="text" id="edit-edge-relationship" class="w-full px-3 py-2 border border-gray-300 rounded-lg" placeholder="Type or select...">
-                    <div class="autocomplete-dropdown"></div>
-                </div>
-            </div>
-            <!-- ... metadata field ... -->
-            <button type="submit" class="w-full bg-purple-500 hover:bg-purple-600 text-white font-semibold py-2 px-4 rounded-lg">
-                Update Edge
-            </button>
-        </form>
-    </div>
-</div><!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
@@ -363,7 +304,10 @@
 
             init() {
                 this.input.addEventListener('input', (e) => this.handleInput(e));
-                this.input.addEventListener('focus', () => this.showDropdown());
+                this.input.addEventListener('focus', () => {
+                    this.renderDropdown();
+                    this.showDropdown();
+                });
                 this.input.addEventListener('keydown', (e) => this.handleKeydown(e));
                 
                 // Close dropdown when clicking outside
