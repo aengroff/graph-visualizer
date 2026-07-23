@@ -180,6 +180,64 @@
             color: #7f8c8d;
         }
 
+        .root-node-section {
+            margin-top: 1.5rem;
+            padding-top: 1rem;
+            border-top: 2px solid #ddd;
+        }
+
+        .root-node-section h3 {
+            font-size: 1rem;
+            font-weight: 600;
+            margin-bottom: 0.75rem;
+            color: #2c3e50;
+        }
+
+        .root-node-controls {
+            display: flex;
+            flex-direction: column;
+            gap: 0.5rem;
+        }
+
+        .root-node-controls select {
+            padding: 0.5rem;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            font-size: 0.9rem;
+            background: white;
+            cursor: pointer;
+        }
+
+        .root-node-controls button {
+            padding: 0.5rem;
+            background: #e74c3c;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 0.9rem;
+            transition: background 0.2s;
+        }
+
+        .root-node-controls button:hover {
+            background: #c0392b;
+        }
+
+        .root-node-controls button:disabled {
+            background: #bdc3c7;
+            cursor: not-allowed;
+        }
+
+        .root-node-info {
+            margin-top: 0.5rem;
+            padding: 0.5rem;
+            background: #e8f5e9;
+            border-left: 3px solid #27ae60;
+            font-size: 0.85rem;
+            color: #229954;
+            border-radius: 3px;
+        }
+
         .main-content {
             display: flex;
             flex: 1;
@@ -298,6 +356,17 @@
                     <div class="filter-list" id="filter-list">
                         <!-- Checkboxes will be dynamically inserted here -->
                     </div>
+                </div>
+                
+                <div class="root-node-section">
+                    <h3>Root Node Filter</h3>
+                    <div class="root-node-controls">
+                        <select id="root-node-select">
+                            <option value="">Select root node...</option>
+                        </select>
+                        <button id="clear-root-btn" disabled>Clear Root Node</button>
+                    </div>
+                    <div id="root-node-info" class="root-node-info" style="display: none;"></div>
                 </div>
             </div>
             <div id="graph-container"></div>

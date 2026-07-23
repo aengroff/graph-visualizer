@@ -15,6 +15,8 @@ class GraphVisualizer {
         this.currentLayout = null;
         this.activeRelationshipTypes = new Set();
         this.allRelationshipTypes = [];
+        this.rootNodeId = null;
+        this.reachableNodes = new Set();
         
         this.width = 0;
         this.height = 0;
@@ -99,6 +101,16 @@ class GraphVisualizer {
             this.deselectAllRelationshipTypes();
         });
         
+        // Root node selection
+        d3.select('#root-node-select').on('change', (event) => {
+            const nodeId = event.target.value;
+            this.setRootNode(nodeId || null);
+        });
+        
+        d3.select('#clear-root-btn').on('click', () => {
+            this.clearRootNode();
+        });
+        
         // Window resize
         window.addEventListener('resize', () => {
             this.handleResize();
@@ -163,6 +175,12 @@ class GraphVisualizer {
             console.log('🔧 About to extract relationship types from', this.edges.length, 'edges');
             this.extractRelationshipTypes();
             this.renderRelationshipFilters();
+            
+            // Populate root node selector
+            this.populateRootNodeSelector();
+            
+            // Clear root node filter when loading new graph
+            this.clearRootNode();
             
             // Load edge settings if layout exists
             if (this.currentLayout) {
@@ -301,11 +319,143 @@ class GraphVisualizer {
         console.log('✅ Rendered', this.allRelationshipTypes.length, 'filter checkboxes');
     }
     
+    populateRootNodeSelector() {
+        console.log('🌳 Populating root node selector...');
+        
+        const select = d3.select('#root-node-select');
+        select.selectAll('option:not(:first-child)').remove();
+        
+        if (this.nodes.length === 0) {
+            console.log('⚠️ No nodes to populate');
+            return;
+        }
+        
+        // Sort nodes by label for easier selection
+        const sortedNodes = [...this.nodes].sort((a, b) => 
+            a.label.localeCompare(b.label)
+        );
+        
+        sortedNodes.forEach(node => {
+            select.append('option')
+                .attr('value', node.id)
+                .text(node.label);
+        });
+        
+        console.log('✅ Populated', sortedNodes.length, 'nodes in selector');
+    }
+    
+    setRootNode(nodeId) {
+        console.log('🌳 Setting root node:', nodeId);
+        
+        this.rootNodeId = nodeId;
+        
+        if (nodeId) {
+            // Compute reachable nodes using BFS
+            this.computeReachableNodes();
+            
+            // Update UI
+            d3.select('#clear-root-btn').property('disabled', false);
+            
+            const rootNode = this.nodes.find(n => n.id === nodeId);
+            const infoDiv = d3.select('#root-node-info');
+            infoDiv
+                .style('display', 'block')
+                .text(`Showing ${this.reachableNodes.size} node(s) reachable from "${rootNode?.label || 'Unknown'}"`);
+        } else {
+            this.reachableNodes.clear();
+            d3.select('#clear-root-btn').property('disabled', true);
+            d3.select('#root-node-info').style('display', 'none');
+        }
+        
+        // Re-render with new filter
+        this.render();
+    }
+    
+    clearRootNode() {
+        console.log('🧹 Clearing root node filter');
+        
+        this.rootNodeId = null;
+        this.reachableNodes.clear();
+        
+        d3.select('#root-node-select').property('value', '');
+        d3.select('#clear-root-btn').property('disabled', true);
+        d3.select('#root-node-info').style('display', 'none');
+        
+        this.render();
+    }
+    
+    computeReachableNodes() {
+        console.log('🔍 Computing reachable nodes from root:', this.rootNodeId);
+        
+        this.reachableNodes.clear();
+        
+        if (!this.rootNodeId) {
+            return;
+        }
+        
+        // Build adjacency list from active edges only (filtered by relationship type)
+        const adjacency = new Map();
+        
+        this.edges.forEach(edge => {
+            const type = edge.relationship_type || null;
+            
+            // Only include edges that pass the relationship type filter
+            if (!this.activeRelationshipTypes.has(type)) {
+                return;
+            }
+            
+            const source = edge.source_id;
+            const target = edge.target_id;
+            
+            // Treat as undirected - add both directions
+            if (!adjacency.has(source)) {
+                adjacency.set(source, []);
+            }
+            if (!adjacency.has(target)) {
+                adjacency.set(target, []);
+            }
+            
+            adjacency.get(source).push(target);
+            adjacency.get(target).push(source);
+        });
+        
+        console.log('📊 Built adjacency list with', adjacency.size, 'nodes');
+        
+        // BFS traversal
+        const queue = [this.rootNodeId];
+        const visited = new Set([this.rootNodeId]);
+        
+        while (queue.length > 0) {
+            const current = queue.shift();
+            this.reachableNodes.add(current);
+            
+            const neighbors = adjacency.get(current) || [];
+            
+            for (const neighbor of neighbors) {
+                if (!visited.has(neighbor)) {
+                    visited.add(neighbor);
+                    queue.push(neighbor);
+                }
+            }
+        }
+        
+        console.log('✅ Found', this.reachableNodes.size, 'reachable nodes');
+    }
+    
     toggleRelationshipType(type, isActive) {
         if (isActive) {
             this.activeRelationshipTypes.add(type);
         } else {
             this.activeRelationshipTypes.delete(type);
+        }
+        
+        // If root node is set, recompute reachability with new edge filter
+        if (this.rootNodeId) {
+            this.computeReachableNodes();
+            
+            const rootNode = this.nodes.find(n => n.id === this.rootNodeId);
+            const infoDiv = d3.select('#root-node-info');
+            infoDiv.text(`Showing ${this.reachableNodes.size} node(s) reachable from "${rootNode?.label || 'Unknown'}"`);
         }
         
         // Re-render the graph with filtered edges
@@ -319,6 +469,15 @@ class GraphVisualizer {
         d3.selectAll('#filter-list input[type="checkbox"]')
             .property('checked', true);
         
+        // Recompute reachability if root node is set
+        if (this.rootNodeId) {
+            this.computeReachableNodes();
+            
+            const rootNode = this.nodes.find(n => n.id === this.rootNodeId);
+            const infoDiv = d3.select('#root-node-info');
+            infoDiv.text(`Showing ${this.reachableNodes.size} node(s) reachable from "${rootNode?.label || 'Unknown'}"`);
+        }
+        
         this.render();
     }
     
@@ -328,6 +487,15 @@ class GraphVisualizer {
         // Update all checkboxes
         d3.selectAll('#filter-list input[type="checkbox"]')
             .property('checked', false);
+        
+        // Recompute reachability if root node is set
+        if (this.rootNodeId) {
+            this.computeReachableNodes();
+            
+            const rootNode = this.nodes.find(n => n.id === this.rootNodeId);
+            const infoDiv = d3.select('#root-node-info');
+            infoDiv.text(`Showing ${this.reachableNodes.size} node(s) reachable from "${rootNode?.label || 'Unknown'}"`);
+        }
         
         this.render();
     }
@@ -355,8 +523,8 @@ class GraphVisualizer {
             return `${sourceId}-${targetId}`;
         };
         
-        // Prepare node data with positions
-        const nodeData = this.nodes.map(node => {
+        // Prepare node data with positions, filtered by reachability
+        let nodeData = this.nodes.map(node => {
             const pos = this.positions[node.id];
             return {
                 id: node.id,
@@ -369,11 +537,30 @@ class GraphVisualizer {
             };
         });
         
-        // Prepare edge data with visual settings, filtered by active relationship types
+        // Apply root node reachability filter
+        if (this.rootNodeId && this.reachableNodes.size > 0) {
+            nodeData = nodeData.filter(node => this.reachableNodes.has(node.id));
+            console.log('🔍 Filtered to', nodeData.length, 'reachable nodes');
+        }
+        
+        // Prepare edge data with visual settings, filtered by active relationship types and reachability
         const linkData = this.edges
             .filter(edge => {
                 const type = edge.relationship_type || null;
-                return this.activeRelationshipTypes.has(type);
+                
+                // Filter by relationship type
+                if (!this.activeRelationshipTypes.has(type)) {
+                    return false;
+                }
+                
+                // Filter by reachability - both source and target must be reachable
+                if (this.rootNodeId && this.reachableNodes.size > 0) {
+                    const sourceReachable = this.reachableNodes.has(edge.source_id);
+                    const targetReachable = this.reachableNodes.has(edge.target_id);
+                    return sourceReachable && targetReachable;
+                }
+                
+                return true;
             })
             .map(edge => ({
                 source: edge.source_id,
