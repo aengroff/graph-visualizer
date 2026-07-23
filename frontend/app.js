@@ -13,6 +13,8 @@ class GraphVisualizer {
         this.positions = {};
         this.currentGraph = null;
         this.currentLayout = null;
+        this.activeRelationshipTypes = new Set();
+        this.allRelationshipTypes = [];
         
         this.width = 0;
         this.height = 0;
@@ -83,6 +85,20 @@ class GraphVisualizer {
             this.resetPositions();
         });
         
+        // Filter panel toggle
+        d3.select('#filter-header').on('click', () => {
+            this.toggleFilterPanel();
+        });
+        
+        // Select/Deselect all buttons
+        d3.select('#select-all-btn').on('click', () => {
+            this.selectAllRelationshipTypes();
+        });
+        
+        d3.select('#deselect-all-btn').on('click', () => {
+            this.deselectAllRelationshipTypes();
+        });
+        
         // Window resize
         window.addEventListener('resize', () => {
             this.handleResize();
@@ -134,6 +150,10 @@ class GraphVisualizer {
             this.edges = data.edges;
             this.positions = data.positions || {};
             this.edgeSettings = {};
+            
+            // Extract and initialize relationship types
+            this.extractRelationshipTypes();
+            this.renderRelationshipFilters();
             
             // Load edge settings if layout exists
             if (this.currentLayout) {
@@ -194,6 +214,108 @@ class GraphVisualizer {
         }
     }
     
+    extractRelationshipTypes() {
+        // Extract unique relationship types from edges
+        const types = new Set();
+        this.edges.forEach(edge => {
+            const type = edge.relationship_type || null;
+            types.add(type);
+        });
+        
+        this.allRelationshipTypes = Array.from(types).sort((a, b) => {
+            // Sort with null/unspecified at the end
+            if (a === null) return 1;
+            if (b === null) return -1;
+            return a.localeCompare(b);
+        });
+        
+        // Initialize all types as active
+        this.activeRelationshipTypes = new Set(this.allRelationshipTypes);
+    }
+    
+    renderRelationshipFilters() {
+        const filterList = d3.select('#filter-list');
+        filterList.selectAll('*').remove();
+        
+        if (this.allRelationshipTypes.length === 0) {
+            filterList.append('div')
+                .attr('class', 'filter-item')
+                .style('color', '#7f8c8d')
+                .style('font-style', 'italic')
+                .text('No relationships in this graph');
+            return;
+        }
+        
+        // Count edges per relationship type
+        const typeCounts = {};
+        this.edges.forEach(edge => {
+            const type = edge.relationship_type || null;
+            typeCounts[type] = (typeCounts[type] || 0) + 1;
+        });
+        
+        this.allRelationshipTypes.forEach(type => {
+            const item = filterList.append('div')
+                .attr('class', 'filter-item');
+            
+            const checkbox = item.append('input')
+                .attr('type', 'checkbox')
+                .attr('id', `filter-${type}`)
+                .attr('data-type', type)
+                .property('checked', this.activeRelationshipTypes.has(type))
+                .on('change', (event) => {
+                    this.toggleRelationshipType(type, event.target.checked);
+                });
+            
+            const label = item.append('label')
+                .attr('for', `filter-${type}`)
+                .text(type === null ? 'Unspecified / Null' : type);
+            
+            item.append('span')
+                .attr('class', 'count')
+                .text(`(${typeCounts[type] || 0})`);
+        });
+    }
+    
+    toggleRelationshipType(type, isActive) {
+        if (isActive) {
+            this.activeRelationshipTypes.add(type);
+        } else {
+            this.activeRelationshipTypes.delete(type);
+        }
+        
+        // Re-render the graph with filtered edges
+        this.render();
+    }
+    
+    selectAllRelationshipTypes() {
+        this.activeRelationshipTypes = new Set(this.allRelationshipTypes);
+        
+        // Update all checkboxes
+        d3.selectAll('#filter-list input[type="checkbox"]')
+            .property('checked', true);
+        
+        this.render();
+    }
+    
+    deselectAllRelationshipTypes() {
+        this.activeRelationshipTypes.clear();
+        
+        // Update all checkboxes
+        d3.selectAll('#filter-list input[type="checkbox"]')
+            .property('checked', false);
+        
+        this.render();
+    }
+    
+    toggleFilterPanel() {
+        const content = d3.select('#filter-content');
+        const icon = d3.select('#filter-header .toggle-icon');
+        
+        const isCollapsed = content.classed('collapsed');
+        content.classed('collapsed', !isCollapsed);
+        icon.classed('collapsed', !isCollapsed);
+    }
+    
     render() {
         // Helper function for safe link key generation
         const getLinkId = d => {
@@ -216,13 +338,18 @@ class GraphVisualizer {
             };
         });
         
-        // Prepare edge data with visual settings
-        const linkData = this.edges.map(edge => ({
-            source: edge.source_id,
-            target: edge.target_id,
-            type: edge.relationship_type,
-            settings: this.edgeSettings[edge.relationship_type] || {}
-        }));
+        // Prepare edge data with visual settings, filtered by active relationship types
+        const linkData = this.edges
+            .filter(edge => {
+                const type = edge.relationship_type || null;
+                return this.activeRelationshipTypes.has(type);
+            })
+            .map(edge => ({
+                source: edge.source_id,
+                target: edge.target_id,
+                type: edge.relationship_type,
+                settings: this.edgeSettings[edge.relationship_type] || {}
+            }));
         
         // Update simulation
         this.simulation.nodes(nodeData);
