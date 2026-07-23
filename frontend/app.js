@@ -134,6 +134,8 @@ class GraphVisualizer {
     
     async loadGraph(graphId, layoutId = null) {
         try {
+            console.log('📥 Loading graph:', graphId, 'with layout:', layoutId);
+            
             // Clear existing visualization
             this.clearVisualization();
             
@@ -144,6 +146,12 @@ class GraphVisualizer {
             const response = await fetch(url);
             const data = await response.json();
             
+            console.log('📦 Received graph data:', {
+                nodes: data.nodes.length,
+                edges: data.edges.length,
+                layout: data.layout?.id
+            });
+            
             this.currentGraph = graphId;
             this.currentLayout = data.layout ? data.layout.id : null;
             this.nodes = data.nodes;
@@ -151,7 +159,8 @@ class GraphVisualizer {
             this.positions = data.positions || {};
             this.edgeSettings = {};
             
-            // Extract and initialize relationship types
+            // Extract and initialize relationship types AFTER edges are loaded
+            console.log('🔧 About to extract relationship types from', this.edges.length, 'edges');
             this.extractRelationshipTypes();
             this.renderRelationshipFilters();
             
@@ -215,12 +224,16 @@ class GraphVisualizer {
     }
     
     extractRelationshipTypes() {
+        console.log('🔍 Extracting relationship types from edges:', this.edges.length);
+        
         // Extract unique relationship types from edges
         const types = new Set();
         this.edges.forEach(edge => {
             const type = edge.relationship_type || null;
             types.add(type);
         });
+        
+        console.log('📊 Found relationship types:', Array.from(types));
         
         this.allRelationshipTypes = Array.from(types).sort((a, b) => {
             // Sort with null/unspecified at the end
@@ -231,13 +244,20 @@ class GraphVisualizer {
         
         // Initialize all types as active
         this.activeRelationshipTypes = new Set(this.allRelationshipTypes);
+        
+        console.log('✅ Initialized active relationship types:', this.activeRelationshipTypes.size);
     }
     
     renderRelationshipFilters() {
+        console.log('🎨 Rendering relationship filters...');
+        
         const filterList = d3.select('#filter-list');
         filterList.selectAll('*').remove();
         
+        console.log('📋 All relationship types:', this.allRelationshipTypes);
+        
         if (this.allRelationshipTypes.length === 0) {
+            console.log('⚠️ No relationship types found');
             filterList.append('div')
                 .attr('class', 'filter-item')
                 .style('color', '#7f8c8d')
@@ -253,6 +273,8 @@ class GraphVisualizer {
             typeCounts[type] = (typeCounts[type] || 0) + 1;
         });
         
+        console.log('📊 Type counts:', typeCounts);
+        
         this.allRelationshipTypes.forEach(type => {
             const item = filterList.append('div')
                 .attr('class', 'filter-item');
@@ -263,17 +285,20 @@ class GraphVisualizer {
                 .attr('data-type', type)
                 .property('checked', this.activeRelationshipTypes.has(type))
                 .on('change', (event) => {
+                    console.log(`🔄 Toggling relationship type: ${type} to ${event.target.checked}`);
                     this.toggleRelationshipType(type, event.target.checked);
                 });
             
             const label = item.append('label')
                 .attr('for', `filter-${type}`)
-                .text(type === null ? 'Unspecified / Null' : type);
+                .text(type === null ? 'Unspecified' : type);
             
             item.append('span')
                 .attr('class', 'count')
                 .text(`(${typeCounts[type] || 0})`);
         });
+        
+        console.log('✅ Rendered', this.allRelationshipTypes.length, 'filter checkboxes');
     }
     
     toggleRelationshipType(type, isActive) {
@@ -308,12 +333,18 @@ class GraphVisualizer {
     }
     
     toggleFilterPanel() {
+        console.log('🔽 Toggling filter panel...');
+        
         const content = d3.select('#filter-content');
         const icon = d3.select('#filter-header .toggle-icon');
         
-        const isCollapsed = content.classed('collapsed');
-        content.classed('collapsed', !isCollapsed);
-        icon.classed('collapsed', !isCollapsed);
+        const isHidden = content.classed('hidden');
+        console.log('Current state - hidden:', isHidden);
+        
+        content.classed('hidden', !isHidden);
+        icon.classed('collapsed', !isHidden);
+        
+        console.log('New state - hidden:', !isHidden);
     }
     
     render() {

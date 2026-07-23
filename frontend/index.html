@@ -115,13 +115,16 @@
         }
 
         .filter-content {
+            overflow-y: auto;
+            transition: max-height 0.3s ease-out, opacity 0.3s ease-out;
             max-height: 500px;
-            overflow: hidden;
-            transition: max-height 0.3s ease-out;
+            opacity: 1;
         }
 
-        .filter-content.collapsed {
+        .filter-content.hidden {
             max-height: 0;
+            opacity: 0;
+            overflow: hidden;
         }
 
         .filter-actions {
